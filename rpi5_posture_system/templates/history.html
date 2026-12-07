@@ -1,0 +1,295 @@
+{% extends "base.html" %}
+{% block title %}Lịch sử - PostureCare{% endblock %}
+
+{% block content %}
+<div class="history-layout">
+  <div class="card history-toolbar">
+    <div class="history-controls">
+      <input id="datePicker" type="date" class="input input-sm" style="width:136px;" value="{{ today }}" />
+      <button type="button" class="btn btn-sm" onclick="shiftDate(-1)">Trước</button>
+      <button type="button" class="btn btn-sm" onclick="selectToday()">Hôm nay</button>
+      <button type="button" class="btn btn-sm" onclick="shiftDate(1)">Sau</button>
+    </div>
+
+    <div class="day-chips" id="recordedDaysBar"></div>
+
+    <div class="history-inline-kpis">
+      <span>Ngồi<strong id="kpiActive">--</strong></span>
+      <span>Chuẩn<strong id="kpiGoodPct" style="color:var(--good);">--</strong></span>
+      <span>Báo động<strong id="kpiAlarms" style="color:var(--alarm);">0</strong></span>
+      <button type="button" class="btn btn-sm btn-primary" onclick="exportSelectedDayCsv()">Xuất CSV</button>
+    </div>
+  </div>
+
+  <div class="card timeline-card">
+    <div class="timeline-head">
+      <div class="btn-row">
+        <span style="font-size:13px;font-weight:700;">Trục 24 giờ</span>
+        <span class="badge badge-away" id="dayRowCount">--</span>
+      </div>
+      <span id="hoverTimeHint" style="font-size:12px;font-weight:600;color:var(--primary);">Chọn mốc trên trục</span>
+    </div>
+
+    <div id="timelineBar" class="timeline-bar">
+      <div id="timelineCursor" class="tl-cursor"></div>
+    </div>
+
+    <div class="timeline-ticks">
+      <span>00:00</span><span>02:00</span><span>04:00</span><span>06:00</span>
+      <span>08:00</span><span>10:00</span><span>12:00</span><span>14:00</span>
+      <span>16:00</span><span>18:00</span><span>20:00</span><span>22:00</span><span>24:00</span>
+    </div>
+
+    <div class="legend-row">
+      <span class="legend-item"><i class="legend-swatch tl-GOOD"></i>Ngồi chuẩn</span>
+      <span class="legend-item"><i class="legend-swatch tl-WARNING"></i>Nhắc nhẹ</span>
+      <span class="legend-item"><i class="legend-swatch tl-ALARM"></i>Báo động</span>
+      <span class="legend-item"><i class="legend-swatch tl-AWAY"></i>Rời ghế</span>
+      <span class="legend-item"><i class="legend-swatch swatch-off"></i>Tạm dừng</span>
+    </div>
+  </div>
+
+  <div class="history-body">
+    <div class="card canvas3d-card">
+      <div class="canvas3d-box">
+        <div class="canvas-angles-float">
+          <button type="button" class="btn btn-sm" onclick="viewer3d.setView(0, 10)">0°</button>
+          <button type="button" class="btn btn-sm" onclick="viewer3d.setView(35, 14)">45°</button>
+          <button type="button" class="btn btn-sm" onclick="viewer3d.setView(90, 8)">90°</button>
+        </div>
+        <canvas id="skeleton3dCanvas"></canvas>
+      </div>
+    </div>
+
+    <div class="history-side">
+      <div class="card history-detail-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex:0 0 auto;">
+          <h3 class="card-title" style="margin:0;">Mốc <span id="selTime">--:--:--</span></h3>
+          <span id="selBadge" class="badge badge-away">Chưa chọn</span>
+        </div>
+        <div style="font-size:16px;font-weight:800;flex:0 0 auto;" id="selLabel">--</div>
+        <div class="grid-4" style="flex:0 0 auto;">
+          <div class="metric-tile" style="text-align:center;">
+            <div class="stat-label">Pitch</div>
+            <strong id="selPitch" style="font-size:15px;">--</strong>
+          </div>
+          <div class="metric-tile" style="text-align:center;">
+            <div class="stat-label">Roll</div>
+            <strong id="selRoll" style="font-size:15px;">--</strong>
+          </div>
+          <div class="metric-tile" style="text-align:center;">
+            <div class="stat-label">CVA</div>
+            <strong id="selCva" style="font-size:15px;">--</strong>
+          </div>
+          <div class="metric-tile" style="text-align:center;">
+            <div class="stat-label">Yaw</div>
+            <strong id="selYaw" style="font-size:15px;">--</strong>
+          </div>
+        </div>
+        <div id="snapBox" class="snap-box">
+          <img id="snapImg" alt="Ảnh báo động" />
+          <span id="snapEmpty" class="snap-empty">Chưa có ảnh</span>
+        </div>
+      </div>
+
+      <div class="card alarm-pills-card">
+        <h3 class="card-title" style="margin:0 0 8px;">Mốc báo động</h3>
+        <div id="alarmList" class="alarm-chips" style="font-size:12.5px;color:var(--muted);">Không có báo động</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='skeleton3d.js') }}"></script>
+<script>
+  const LABELS_VI = {
+    TUP: "Ngồi thẳng chuẩn",
+    TLF: "Cúi gập trước",
+    TLB: "Ngả sâu ra sau",
+    TLL: "Nghiêng trái",
+    TLR: "Nghiêng phải",
+    AWAY: "Rời ghế"
+  };
+
+  const viewer3d = new Skeleton3DViewer(document.getElementById("skeleton3dCanvas"));
+  let currentDayData = null;
+
+  function fmtDur(sec) {
+    const s = Math.max(0, Math.round(sec || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    if (h > 0) return `${h}g ${m}p`;
+    if (m > 0) return `${m}p`;
+    return `${s}s`;
+  }
+
+  function secToClock(sec) {
+    const s = Math.max(0, Math.min(86399, Math.round(sec)));
+    const hh = String(Math.floor(s / 3600)).padStart(2, "0");
+    const mm = String(Math.floor((s % 3600) / 60)).padStart(2, "0");
+    const ss = String(s % 60).padStart(2, "0");
+    return `${hh}:${mm}:${ss}`;
+  }
+
+  function showSample(sample) {
+    const cursor = document.getElementById("timelineCursor");
+    const snapImg = document.getElementById("snapImg");
+    const snapEmpty = document.getElementById("snapEmpty");
+    if (!sample) {
+      cursor.style.display = "none";
+      document.getElementById("selTime").textContent = "--:--:--";
+      document.getElementById("selBadge").className = "badge badge-away";
+      document.getElementById("selBadge").textContent = "Trống";
+      document.getElementById("selLabel").textContent = "Không có dữ liệu";
+      document.getElementById("selPitch").textContent = "--";
+      document.getElementById("selRoll").textContent = "--";
+      document.getElementById("selCva").textContent = "--";
+      document.getElementById("selYaw").textContent = "--";
+      snapImg.style.display = "none";
+      snapImg.removeAttribute("src");
+      snapEmpty.style.display = "block";
+      viewer3d.setData(null, "OFF", "Không có dữ liệu 3D");
+      return;
+    }
+
+    cursor.style.display = "block";
+    cursor.style.left = `${(sample.sec_of_day / 86400) * 100}%`;
+    document.getElementById("selTime").textContent = sample.time_str;
+    const bCls = sample.state === "GOOD" ? "badge-good" : sample.state === "ALARM" ? "badge-alarm" : sample.state === "WARNING" ? "badge-warn" : "badge-away";
+    document.getElementById("selBadge").className = "badge " + bCls;
+    document.getElementById("selBadge").textContent = sample.state;
+    document.getElementById("selLabel").textContent = LABELS_VI[sample.label] || sample.label;
+    document.getElementById("selPitch").textContent = `${sample.torso_pitch.toFixed(1)}°`;
+    document.getElementById("selRoll").textContent = `${sample.torso_roll.toFixed(1)}°`;
+    document.getElementById("selCva").textContent = `${sample.cva_deg.toFixed(1)}°`;
+    document.getElementById("selYaw").textContent = `${sample.yaw_deg.toFixed(1)}°`;
+
+    viewer3d.setData(sample.keypoints, sample.state, `${sample.time_str}  ${LABELS_VI[sample.label] || sample.label}`);
+
+    if (sample.has_image) {
+      snapImg.src = `/api/history/image/${sample.id}`;
+      snapImg.style.display = "block";
+      snapEmpty.style.display = "none";
+    } else {
+      snapImg.style.display = "none";
+      snapImg.removeAttribute("src");
+      snapEmpty.style.display = "block";
+    }
+  }
+
+  function inspectAtSec(sec) {
+    if (!currentDayData || !currentDayData.samples || currentDayData.samples.length === 0) {
+      showSample(null);
+      return;
+    }
+    let best = null, bestDist = Infinity;
+    for (const s of currentDayData.samples) {
+      const d = Math.abs(s.sec_of_day - sec);
+      if (d < bestDist) { bestDist = d; best = s; }
+    }
+    if (best && bestDist <= 120) {
+      document.getElementById("hoverTimeHint").textContent = `Mốc ${best.time_str}`;
+      showSample(best);
+    } else {
+      document.getElementById("hoverTimeHint").textContent = `${secToClock(sec)} - Tạm dừng`;
+      showSample(null);
+    }
+  }
+
+  async function loadRecordedDays(selectedDate) {
+    try {
+      const r = await apiFetch("/api/history/days?days=30");
+      const d = await r.json();
+      const bar = document.getElementById("recordedDaysBar");
+      if (!d.days || d.days.length === 0) {
+        bar.innerHTML = `<span style="font-size:12px;color:var(--muted);">Chưa có ngày ghi nhận</span>`;
+        return;
+      }
+      bar.innerHTML = d.days.slice(0, 5).map((item) => {
+        const pctCol = item.good_pct === null ? "var(--muted)" : item.good_pct >= 75 ? "var(--good)" : item.good_pct >= 50 ? "var(--warn)" : "var(--alarm)";
+        const sel = item.day === selectedDate ? "selected" : "";
+        return `<button type="button" class="day-chip ${sel}" onclick="loadDay('${item.day}')">
+          <span>${item.day.slice(5)}</span>
+          <span style="color:${pctCol};font-weight:700;">${item.good_pct !== null ? item.good_pct + "%" : "--"}</span>
+        </button>`;
+      }).join("");
+    } catch (e) {}
+  }
+
+  async function loadDay(dateStr) {
+    document.getElementById("datePicker").value = dateStr;
+    loadRecordedDays(dateStr);
+    const r = await apiFetch(`/api/history/day?date=${encodeURIComponent(dateStr)}`);
+    const d = await r.json();
+    currentDayData = d;
+
+    document.getElementById("dayRowCount").textContent = d.has_data ? `${d.total_rows} mẫu` : "Trống";
+    document.getElementById("kpiActive").textContent = fmtDur(d.active_sec);
+    document.getElementById("kpiGoodPct").textContent = d.good_pct !== null ? `${d.good_pct}%` : "--";
+    document.getElementById("kpiAlarms").textContent = String(d.alarms_count || 0);
+
+    const bar = document.getElementById("timelineBar");
+    bar.querySelectorAll(".tl-seg").forEach((el) => el.remove());
+    for (const seg of (d.segments || [])) {
+      const div = document.createElement("div");
+      div.className = `tl-seg tl-${seg.state}`;
+      div.style.left = `${(seg.start_sec / 86400) * 100}%`;
+      div.style.width = `${Math.max(0.25, ((seg.end_sec - seg.start_sec) / 86400) * 100)}%`;
+      div.title = `${secToClock(seg.start_sec)} - ${secToClock(seg.end_sec)}`;
+      bar.appendChild(div);
+    }
+
+    const alarms = (d.samples || []).filter((s) => s.alarm_fired);
+    const alEl = document.getElementById("alarmList");
+    if (alarms.length === 0) {
+      alEl.innerHTML = `<span style="color:var(--muted);">Không có báo động</span>`;
+    } else {
+      const shown = alarms.slice().reverse().slice(0, 10);
+      const extra = alarms.length - shown.length;
+      alEl.innerHTML = shown.map((s) =>
+        `<button type="button" class="alarm-pill" onclick="inspectAtSec(${s.sec_of_day})">${s.time_str}</button>`
+      ).join("") + (extra > 0 ? `<span class="badge badge-away">+${extra} mốc</span>` : "");
+    }
+
+    if (d.samples && d.samples.length > 0) {
+      const latest = d.samples[d.samples.length - 1];
+      showSample(latest);
+      document.getElementById("hoverTimeHint").textContent = `Mốc ${latest.time_str}`;
+    } else {
+      showSample(null);
+      document.getElementById("hoverTimeHint").textContent = `${dateStr} - Chưa có dữ liệu`;
+    }
+  }
+
+  function shiftDate(deltaDays) {
+    const cur = document.getElementById("datePicker").value;
+    const dt = new Date(cur + "T12:00:00");
+    dt.setDate(dt.getDate() + deltaDays);
+    loadDay(dt.toISOString().slice(0, 10));
+  }
+  function selectToday() { loadDay("{{ today }}"); }
+  function exportSelectedDayCsv() {
+    const d = document.getElementById("datePicker").value;
+    window.location.href = `/api/export_csv?date=${encodeURIComponent(d)}`;
+  }
+
+  const tlBar = document.getElementById("timelineBar");
+  let scrubbing = false;
+  function pickFromPointer(clientX) {
+    const rect = tlBar.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+    inspectAtSec(frac * 86400);
+  }
+  tlBar.addEventListener("mousedown", (e) => { scrubbing = true; pickFromPointer(e.clientX); });
+  window.addEventListener("mousemove", (e) => { if (scrubbing) pickFromPointer(e.clientX); });
+  window.addEventListener("mouseup", () => { scrubbing = false; });
+
+  document.getElementById("datePicker").addEventListener("change", (e) => {
+    if (e.target.value) loadDay(e.target.value);
+  });
+
+  loadDay("{{ today }}");
+</script>
+{% endblock %}

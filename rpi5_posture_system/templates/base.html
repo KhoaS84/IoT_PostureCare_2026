@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title>{% block title %}PostureCare{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+  {% block head_extra %}{% endblock %}
+</head>
+<body>
+  <div class="app-shell">
+    <header class="navbar">
+      <div class="nav-left">
+        <a href="{{ url_for('home_page') }}" class="brand">PostureCare</a>
+        <nav class="nav-links">
+          <a href="{{ url_for('home_page') }}" class="nav-link {% if active_path == '/' %}active{% endif %}">Trang chủ</a>
+          <a href="{{ url_for('live_page') }}" class="nav-link {% if active_path == '/live' %}active{% endif %}">Trực tiếp</a>
+          <a href="{{ url_for('history_page') }}" class="nav-link {% if active_path == '/history' %}active{% endif %}">Lịch sử</a>
+          <a href="{{ url_for('profile_page') }}" class="nav-link {% if active_path == '/profile' %}active{% endif %}">
+            Bảo mật
+            <span id="navSecDot" class="alert-dot" title="Cảnh báo bảo mật"></span>
+          </a>
+        </nav>
+      </div>
+
+      <div class="nav-right">
+        <button id="navMonBtn" type="button" class="mon-pill {% if monitoring_active %}active{% else %}paused{% endif %}" onclick="toggleMonitoringGlobal()">
+          <span id="navMonText">{% if monitoring_active %}Đang giám sát{% else %}Tạm dừng{% endif %}</span>
+        </button>
+        <form method="post" action="{{ url_for('logout_action') }}" style="margin:0;">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}" />
+          <button type="submit" class="btn btn-sm">Đăng xuất</button>
+        </form>
+      </div>
+    </header>
+
+    <main class="viewport {% block viewport_class %}{% endblock %}">
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+
+  <div id="globalToast" class="toast"></div>
+
+  <script>
+    const CSRF_TOKEN = document.querySelector('meta[name="csrf-token"]').getAttribute("content") || "";
+
+    function showToast(msg, ms = 2500) {
+      const el = document.getElementById("globalToast");
+      el.textContent = msg;
+      el.style.display = "block";
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { el.style.display = "none"; }, ms);
+    }
+
+    async function apiFetch(url, opts = {}) {
+      const headers = Object.assign(
+        { "X-Requested-With": "PostureCare", "X-CSRF-Token": CSRF_TOKEN },
+        opts.headers || {}
+      );
+      if (opts.body && typeof opts.body === "object" && !(opts.body instanceof FormData)) {
+        headers["Content-Type"] = "application/json";
+        opts.body = JSON.stringify(opts.body);
+      }
+      const res = await fetch(url, Object.assign({}, opts, { headers, credentials: "same-origin" }));
+      if (res.status === 401) {
+        window.location.href = "/login?next=" + encodeURIComponent(window.location.pathname);
+        throw new Error("Session expired");
+      }
+      if (res.status === 403) {
+        const clone = await res.clone().json().catch(() => null);
+        if (clone && clone.must_change_password) {
+          window.location.href = "/change-password";
+          throw new Error("Force password change");
+        }
+      }
+      return res;
+    }
+
+    function syncMonitoringPill(active) {
+      const btn = document.getElementById("navMonBtn");
+      const txt = document.getElementById("navMonText");
+      if (!btn || !txt) return;
+      btn.classList.toggle("active", !!active);
+      btn.classList.toggle("paused", !active);
+      txt.textContent = active ? "Đang giám sát" : "Tạm dừng";
+      if (typeof window.onMonitoringChanged === "function") {
+        window.onMonitoringChanged(!!active);
+      }
+    }
+
+    async function toggleMonitoringGlobal(explicitState) {
+      try {
+        const payload = typeof explicitState === "boolean" ? { active: explicitState } : {};
+        const r = await apiFetch("/api/monitoring", { method: "POST", body: payload });
+        const d = await r.json();
+        if (d.ok) {
+          syncMonitoringPill(d.monitoring_active);
+          showToast(d.monitoring_active ? "Đã bật giám sát" : "Đã tạm dừng giám sát");
+        }
+      } catch (e) {}
+    }
+
+    async function pollGlobalSecurityDot() {
+      try {
+        const r = await apiFetch("/api/status");
+        if (!r.ok) return;
+        const d = await r.json();
+        syncMonitoringPill(d.monitoring_active);
+        const dot = document.getElementById("navSecDot");
+        if (dot) dot.style.display = (d.sec_alerts_1h || 0) > 0 ? "inline-block" : "none";
+      } catch (e) {}
+    }
+    setInterval(pollGlobalSecurityDot, 5000);
+  </script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

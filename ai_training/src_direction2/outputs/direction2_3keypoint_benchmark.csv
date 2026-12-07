@@ -1,0 +1,7 @@
+﻿Model,Params,CV5_Acc(%),CV5_Std(%),CV5_F1(%),CV5_AUC,Official_Test_Acc(%),CPU_Latency_us
+ALIGN Angle-Rule (3-Keypoint),N/A,96.18,2.1,94.73,0.9428,85.19,0.2
+Side-View KNN (k=7),N/A,99.54,0.37,99.36,0.9967,100.0,293.6
+Side-View SVM (RBF),N/A,97.4,1.42,96.4,0.9922,100.0,70.1
+Side-View Random Forest,N/A,99.69,0.37,99.57,0.9998,100.0,5183.1
+Side-View MLP (6-feat),2402,96.95,1.87,95.8,0.9942,100.0,67.8
+Side-View KAN (6-feat),672,96.95,1.87,95.8,0.9941,100.0,451.3

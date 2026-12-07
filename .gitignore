@@ -1,0 +1,22 @@
+# Runtime secrets, certificates & local state
+.env
+*.pem
+*.key
+certs/
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Python & caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log
+*.tmp

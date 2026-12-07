@@ -1,0 +1,382 @@
+{% extends "base.html" %}
+{% block title %}Trực tiếp - PostureCare{% endblock %}
+{% block viewport_class %}viewport-full{% endblock %}
+
+{% block content %}
+<div class="live-stage">
+  <img id="liveStream" src="/video_feed" alt="Camera trực tiếp" />
+
+  <div id="pausedCover" class="paused-overlay">
+    <div style="font-size:20px;font-weight:800;color:var(--text);">Đã tạm dừng giám sát</div>
+    <div style="font-size:13.5px;color:var(--muted);">Camera đã tắt</div>
+    <button type="button" class="btn btn-good btn-lg" onclick="toggleMonitoringGlobal(true)">Bật giám sát</button>
+  </div>
+
+  <div id="liveStatusFloat" class="float-status-pill">
+    <span id="stateBadge" class="badge badge-away">Đang kết nối</span>
+    <strong id="labelVi">Đang khởi động</strong>
+    <span id="badTimer" style="color:var(--muted);">0.0 giây</span>
+    <span id="fpsChip" style="color:var(--muted);">-- FPS</span>
+  </div>
+
+  <div id="liveToolsFloat" class="float-tools-pill">
+    <button id="drawerToggleBtn" type="button" class="btn-pill" onclick="toggleDrawer()">Thông số</button>
+    <button type="button" class="btn-pill" onclick="openCalModal()">Hiệu chỉnh</button>
+    <button type="button" class="btn-pill" onclick="openCfgModal()">Cấu hình</button>
+    <button id="liveToggleBtn" type="button" class="btn-pill pill-warn" onclick="toggleMonitoringGlobal()">Tạm dừng</button>
+  </div>
+
+  <aside id="telemetryDrawer" class="telemetry-drawer">
+    <div class="drawer-head">
+      <h3>Thông số</h3>
+      <button type="button" class="btn btn-sm" onclick="toggleDrawer(false)">Đóng</button>
+    </div>
+
+    <div class="drawer-block">
+      <div class="rail-row">
+        <span>Trạng thái hông</span>
+        <span id="hipBadge" class="badge badge-na">Hông --</span>
+      </div>
+      <div class="rail-row">
+        <span>Phần cứng GPIO</span>
+        <strong id="hwState">--</strong>
+      </div>
+      <div class="rail-row">
+        <span>Suy luận</span>
+        <strong id="perfLine">Pose -- ms  AI -- us</strong>
+      </div>
+    </div>
+
+    <div>
+      <div class="stat-label" style="margin-bottom:6px;">Góc ISO 11226</div>
+      <div class="grid-2" style="gap:8px;">
+        <div class="metric-tile">
+          <div class="stat-label">Pitch</div>
+          <div class="stat-val" id="angPitch">0.0°</div>
+        </div>
+        <div class="metric-tile">
+          <div class="stat-label">Roll</div>
+          <div class="stat-val" id="angRoll">0.0°</div>
+        </div>
+        <div class="metric-tile">
+          <div class="stat-label">CVA</div>
+          <div class="stat-val" id="angCva">90.0°</div>
+        </div>
+        <div class="metric-tile">
+          <div class="stat-label">Lệch vai</div>
+          <div class="stat-val" id="angSlope">0.0°</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-probs">
+      <div class="stat-label">Xác suất AI</div>
+      <div id="probBars" class="prob-list">
+        <div style="font-size:12.5px;color:var(--muted);">Chờ phát hiện người</div>
+      </div>
+    </div>
+
+    <div class="grid-2" style="gap:8px;flex:0 0 auto;">
+      <button type="button" class="btn" onclick="snoozeAlarm()">Tạm hoãn</button>
+      <button type="button" class="btn" onclick="testBuzzer()">Thử còi</button>
+    </div>
+  </aside>
+</div>
+
+<div id="calOverlay" class="modal-overlay" onclick="if(event.target===this) closeCalModal()">
+  <div class="modal-box" style="max-width:400px;">
+    <div class="modal-head">
+      <h3>Hiệu chỉnh tư thế</h3>
+      <button type="button" class="btn btn-sm" onclick="closeCalModal()">Đóng</button>
+    </div>
+
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
+      <span class="stat-label">Trạng thái mốc</span>
+      <span id="calStatusBadge" class="badge badge-away">Mặc định 0°</span>
+    </div>
+
+    <div class="grid-3" style="gap:8px;margin-bottom:16px;">
+      <div class="metric-tile" style="text-align:center;">
+        <div class="stat-label">Pitch</div>
+        <div class="stat-val" id="calPitch" style="font-size:16px;">0.0°</div>
+      </div>
+      <div class="metric-tile" style="text-align:center;">
+        <div class="stat-label">Roll</div>
+        <div class="stat-val" id="calRoll" style="font-size:16px;">0.0°</div>
+      </div>
+      <div class="metric-tile" style="text-align:center;">
+        <div class="stat-label">Cổ</div>
+        <div class="stat-val" id="calNeck" style="font-size:16px;">0.0°</div>
+      </div>
+    </div>
+
+    <div class="btn-row" style="justify-content:flex-end;">
+      <button type="button" class="btn" onclick="resetCalibration()">Đặt lại 0°</button>
+      <button type="button" class="btn btn-primary" onclick="calibrateUpright()">Hiệu chuẩn ngồi thẳng</button>
+    </div>
+  </div>
+</div>
+
+<div id="cfgOverlay" class="modal-overlay" onclick="if(event.target===this) closeCfgModal()">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>Cấu hình AI</h3>
+      <button type="button" class="btn btn-sm" onclick="closeCfgModal()">Đóng</button>
+    </div>
+
+    <div class="form-group">
+      <label for="cfgDir">Mô hình phân loại</label>
+      <select id="cfgDir">
+        <option value="mv_xgboost">25 điểm đa góc - XGBoost</option>
+        <option value="mv_svm">25 điểm đa góc - SVM</option>
+        <option value="mv_rf">25 điểm đa góc - Random Forest</option>
+        <option value="mv_vote">25 điểm đa góc - Bỏ phiếu 3 mô hình</option>
+        <option value="dir1_kan">7 điểm đa góc - UpperBodyKAN</option>
+        <option value="dir1_mlp">7 điểm đa góc - UpperBodyMLP</option>
+        <option value="dir2_align">3 điểm góc ngang - Side-View KAN</option>
+      </select>
+    </div>
+
+    <div class="form-group">
+      <label for="cfgPose">MediaPipe Pose</label>
+      <select id="cfgPose">
+        <option value="lite">Lite - Nhanh nhất</option>
+        <option value="full">Full - Cân bằng</option>
+        <option value="heavy">Heavy - Chính xác cao</option>
+      </select>
+    </div>
+
+    <div class="grid-2" style="gap:10px;">
+      <div class="form-group">
+        <label for="cfgMode">Hồ sơ cảnh báo</label>
+        <select id="cfgMode">
+          <option value="DEMO">Demo - 10 giây</option>
+          <option value="WORK">Làm việc - 30 giây</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label for="cfgAlarm">Ngưỡng còi, giây</label>
+        <input id="cfgAlarm" type="number" class="input" min="3" max="180" value="10" />
+      </div>
+    </div>
+
+    <div class="switch-row">
+      <span>Ẩn danh khung xương</span>
+      <input id="cfgPrivacy" type="checkbox" />
+    </div>
+    <div class="switch-row">
+      <span>Lật gương ngang</span>
+      <input id="cfgFlip" type="checkbox" checked />
+    </div>
+    <div class="switch-row">
+      <span>Ghi lịch sử 24 giờ</span>
+      <input id="cfgCollect" type="checkbox" checked />
+    </div>
+
+    <div class="btn-row" style="margin-top:16px;justify-content:flex-end;">
+      <button type="button" class="btn" onclick="closeCfgModal()">Hủy</button>
+      <button type="button" class="btn btn-primary" onclick="saveCfg()">Lưu cấu hình</button>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  const LABEL_NAMES = {
+    TUP: "Ngồi thẳng chuẩn",
+    TLF: "Cúi gập trước",
+    TLB: "Ngả sâu ra sau",
+    TLL: "Nghiêng trái",
+    TLR: "Nghiêng phải",
+    AWAY: "Không có người"
+  };
+
+  let latestCal = { calibrated: false, pitch_offset: 0, roll_offset: 0, neck_offset: 0 };
+
+  function cleanText(s) {
+    return String(s || "").split("\x28").join("").split("\x29").join("").split("\x26").join(",");
+  }
+
+  function toggleDrawer(force) {
+    const stage = document.querySelector(".live-stage");
+    const drawer = document.getElementById("telemetryDrawer");
+    const btn = document.getElementById("drawerToggleBtn");
+    const next = typeof force === "boolean" ? force : !drawer.classList.contains("open");
+    drawer.classList.toggle("open", next);
+    stage.classList.toggle("drawer-open", next);
+    btn.classList.toggle("is-active", next);
+  }
+
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      closeCalModal();
+      closeCfgModal();
+      toggleDrawer(false);
+    }
+  });
+
+  function renderCalibrationBox(cal) {
+    const c = cal || latestCal;
+    const badge = document.getElementById("calStatusBadge");
+    badge.className = "badge " + (c.calibrated ? "badge-good" : "badge-away");
+    badge.textContent = c.calibrated ? "Đã hiệu chỉnh" : "Mặc định 0°";
+    document.getElementById("calPitch").textContent = `${Number(c.pitch_offset || 0).toFixed(1)}°`;
+    document.getElementById("calRoll").textContent = `${Number(c.roll_offset || 0).toFixed(1)}°`;
+    document.getElementById("calNeck").textContent = `${Number(c.neck_offset || 0).toFixed(1)}°`;
+  }
+
+  function updatePausedUI(active) {
+    const cover = document.getElementById("pausedCover");
+    const img = document.getElementById("liveStream");
+    const btn = document.getElementById("liveToggleBtn");
+    cover.style.display = active ? "none" : "flex";
+    if (active) {
+      if (!img.getAttribute("src")) img.setAttribute("src", "/video_feed");
+      btn.textContent = "Tạm dừng";
+      btn.className = "btn-pill pill-warn";
+    } else {
+      img.removeAttribute("src");
+      btn.textContent = "Bật giám sát";
+      btn.className = "btn-pill pill-good";
+    }
+  }
+  window.onMonitoringChanged = updatePausedUI;
+
+  async function pollLive() {
+    try {
+      const r = await apiFetch("/api/status");
+      if (!r.ok) return;
+      const d = await r.json();
+      syncMonitoringPill(d.monitoring_active);
+      updatePausedUI(d.monitoring_active);
+
+      if (d.cal_offsets) {
+        latestCal = d.cal_offsets;
+        if (document.getElementById("calOverlay").classList.contains("open")) {
+          renderCalibrationBox(latestCal);
+        }
+      }
+
+      const fsm = d.fsm || {};
+      const st = d.monitoring_active ? (fsm.state || "AWAY") : "PAUSED";
+      const sb = document.getElementById("stateBadge");
+      const badgeMap = {
+        GOOD: ["badge-good", "Ngồi chuẩn"],
+        GRACE: ["badge-warn", "Dao động ngắn"],
+        WARNING: ["badge-warn", "Cảnh báo nhẹ"],
+        ALARM: ["badge-alarm", "Báo động"],
+        AWAY: ["badge-away", "Rời ghế"],
+        PAUSED: ["badge-away", "Tạm dừng"]
+      };
+      const [cls, txt] = badgeMap[st] || ["badge-away", st];
+      sb.className = "badge " + cls;
+      sb.textContent = txt;
+
+      const hb = document.getElementById("hipBadge");
+      hb.textContent = d.hip_status === "DETECTED" ? "Thấy rõ" : (d.hip_status === "ESTIMATED" ? "Ước lượng" : "--");
+
+      document.getElementById("fpsChip").textContent = `${d.fps || 0} FPS`;
+      document.getElementById("perfLine").textContent = `Pose ${d.pose_ms || 0} ms  AI ${d.clf_us || 0} us`;
+      document.getElementById("labelVi").textContent = cleanText(d.label_vi) || "--";
+      document.getElementById("badTimer").textContent = `${(fsm.bad_elapsed_sec || 0).toFixed(1)} giây`;
+      document.getElementById("hwState").textContent =
+        !d.monitoring_active ? "Chế độ nghỉ" :
+        st === "GOOD" ? "LED Xanh" :
+        st === "ALARM" ? "LED Đỏ, Còi" :
+        st === "WARNING" ? "LED Đỏ" : "Tắt LED";
+
+      const ang = d.angles || {};
+      document.getElementById("angPitch").textContent = `${(ang.torso_pitch_deg ?? 0).toFixed(1)}°`;
+      document.getElementById("angRoll").textContent = `${(ang.torso_roll_deg ?? 0).toFixed(1)}°`;
+      document.getElementById("angCva").textContent = `${(ang.approx_cva_deg ?? 90).toFixed(1)}°`;
+      document.getElementById("angSlope").textContent = `${(ang.shoulder_slope_deg ?? 0).toFixed(1)}°`;
+
+      const pb = document.getElementById("probBars");
+      const probs = d.probs || {};
+      const keys = Object.keys(probs);
+      if (!d.monitoring_active || keys.length === 0) {
+        pb.innerHTML = `<div style="font-size:12.5px;color:var(--muted);">${d.monitoring_active ? "Chờ phát hiện người" : "AI đang tạm dừng"}</div>`;
+      } else {
+        pb.innerHTML = keys.map((k) => {
+          const pct = Math.round((probs[k] || 0) * 100);
+          const col = k === "TUP" ? "var(--good)" : "var(--alarm)";
+          return `<div class="prob-item">
+            <div class="prob-head"><span>${LABEL_NAMES[k] || k}</span><span>${pct}%</span></div>
+            <div class="prob-track"><div class="prob-fill" style="width:${pct}%;background:${col};"></div></div>
+          </div>`;
+        }).join("");
+      }
+    } catch (e) {}
+  }
+
+  function openCalModal() {
+    renderCalibrationBox(latestCal);
+    document.getElementById("calOverlay").classList.add("open");
+  }
+  function closeCalModal() {
+    document.getElementById("calOverlay").classList.remove("open");
+  }
+
+  async function calibrateUpright() {
+    const r = await apiFetch("/api/calibrate", { method: "POST" });
+    const d = await r.json();
+    if (d.ok && d.calibration) {
+      latestCal = d.calibration;
+      renderCalibrationBox(latestCal);
+    }
+    showToast(d.ok ? "Đã hiệu chuẩn tư thế" : cleanText(d.message) || "Chưa phát hiện người");
+  }
+
+  async function resetCalibration() {
+    const r = await apiFetch("/api/calibrate/reset", { method: "POST" });
+    const d = await r.json();
+    if (d.calibration) {
+      latestCal = d.calibration;
+      renderCalibrationBox(latestCal);
+    }
+    showToast("Đã đặt lại mốc 0°");
+  }
+
+  async function snoozeAlarm() {
+    await apiFetch("/api/snooze", { method: "POST", body: { minutes: 5 } });
+    showToast("Đã tạm hoãn 5 phút");
+  }
+
+  async function testBuzzer() {
+    await apiFetch("/api/test_alarm", { method: "POST" });
+    showToast("Đã thử còi");
+  }
+
+  async function openCfgModal() {
+    const r = await apiFetch("/api/config");
+    const c = await r.json();
+    document.getElementById("cfgDir").value = c.direction || "mv_xgboost";
+    document.getElementById("cfgPose").value = c.pose_variant || "full";
+    document.getElementById("cfgMode").value = (c.fsm_config && c.fsm_config.mode) || "DEMO";
+    document.getElementById("cfgAlarm").value = (c.fsm_config && c.fsm_config.alarm_sec) || 10;
+    document.getElementById("cfgPrivacy").checked = !!c.privacy_mode;
+    document.getElementById("cfgFlip").checked = !!c.flip_h;
+    document.getElementById("cfgCollect").checked = !!c.allow_data_collection;
+    document.getElementById("cfgOverlay").classList.add("open");
+  }
+  function closeCfgModal() { document.getElementById("cfgOverlay").classList.remove("open"); }
+  async function saveCfg() {
+    const payload = {
+      direction: document.getElementById("cfgDir").value,
+      pose_variant: document.getElementById("cfgPose").value,
+      mode: document.getElementById("cfgMode").value,
+      alarm_sec: Number(document.getElementById("cfgAlarm").value || 10),
+      privacy_mode: document.getElementById("cfgPrivacy").checked,
+      flip_h: document.getElementById("cfgFlip").checked,
+      allow_data_collection: document.getElementById("cfgCollect").checked,
+    };
+    await apiFetch("/api/config", { method: "POST", body: payload });
+    closeCfgModal();
+    showToast("Đã lưu cấu hình");
+  }
+
+  pollLive();
+  setInterval(pollLive, 1000);
+</script>
+{% endblock %}

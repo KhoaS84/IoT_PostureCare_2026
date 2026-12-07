@@ -1,0 +1,14 @@
+{
+  "pose_landmarker_full.task": "5134a3aad27a58b93da0088d431f366da362b44e3ccfbe3462b3827a839011b1",
+  "pose_landmarker_heavy.task": "64437af838a65d18e5ba7a0d39b465540069bc8aae8308de3e318aad31fcbc7b",
+  "pose_landmarker_lite.task": "59929e1d1ee95287735ddd833b19cf4ac46d29bc7afddbbf6753c459690d574a",
+  "sideview_kan_np.npz": "f47f1839ffe91f89d87ac5edc6c247798d4bd2aece63df929c75b3cdcb9795bc",
+  "upper_body_kan_np.npz": "7202549b97ca178109d8bd4eae43a0f76c517953c4e8a27607c0b3d6270d4c84",
+  "upper_body_mlp_np.npz": "4173bac809ad0ebadb182d3b45806e4664d87c6810845ac7c732855c21007b44",
+  "weight/random_forest.joblib": "7fb6cf5b8c3779adbf606a308269e3dc4e50a4269005f082fd5a624b18593bbb",
+  "weight/svm.joblib": "30c72140d5a0c7c191919a72d35c04fbec2b221b4a651caa6d0b325768beaeed",
+  "weight/xgboost.joblib": "658e5ac747c9a36d05607993d23e1c35e926ed5da5d6d6dd9564092fc509a99c",
+  "weight_multiview/random_forest.joblib": "61c3645e8372004534782f29b78d2d33c613eb75773849d56b67fbdeea07b22e",
+  "weight_multiview/svm.joblib": "12a237b9a18e0197f15409f8b28e632698ba49fe760c256d89b17cc277591935",
+  "weight_multiview/xgboost.joblib": "9e512dc4477029b9e59b73154523ee44a628bd0d3bc0583df4929642cadab585"
+}

@@ -1,0 +1,349 @@
+{% extends "base.html" %}
+{% block title %}Bảo mật - PostureCare{% endblock %}
+
+{% block content %}
+<div class="profile-layout">
+  <div class="profile-col">
+    <div class="card" style="flex:0 0 auto;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <h3 class="card-title" style="margin:0;">Tài khoản</h3>
+        <span class="badge badge-good">Đã xác thực</span>
+      </div>
+
+      <div id="profMsg" class="alert-box alert-ok" style="display:none;"></div>
+      <div id="profErr" class="alert-box alert-error" style="display:none;"></div>
+
+      <div class="form-group">
+        <label for="displayName">Tên hiển thị</label>
+        <div style="display:flex;gap:8px;">
+          <input id="displayName" class="input" value="{{ current_user.display_name }}" />
+          <button type="button" class="btn btn-primary" onclick="saveProfile()">Lưu</button>
+        </div>
+      </div>
+
+      <div style="border-top:1px solid var(--border);margin:10px 0;"></div>
+
+      <div class="grid-2" style="gap:8px;">
+        <div class="form-group" style="margin-bottom:8px;">
+          <label for="curPw">Mật khẩu hiện tại</label>
+          <input id="curPw" type="password" class="input" />
+        </div>
+        <div class="form-group" style="margin-bottom:8px;">
+          <label for="newPw">Mật khẩu mới</label>
+          <input id="newPw" type="password" class="input" />
+        </div>
+      </div>
+      <button type="button" class="btn" style="width:100%;" onclick="changePassword()">Đổi mật khẩu</button>
+    </div>
+
+    <div class="card profile-privacy-card">
+      <h3 class="card-title" style="flex:0 0 auto;">Quyền riêng tư</h3>
+      <div class="switch-stack">
+        <div class="switch-row">
+          <span>Lưu lịch sử tư thế</span>
+          <input id="secCollect" type="checkbox" />
+        </div>
+        <div class="switch-row">
+          <span>Chụp ảnh khi báo động</span>
+          <input id="secSnap" type="checkbox" />
+        </div>
+        <div class="switch-row">
+          <span>Ảnh khung xương ẩn danh</span>
+          <input id="secSkelSnap" type="checkbox" />
+        </div>
+        <div class="switch-row">
+          <span>Mã hóa HTTPS TLSv1.3</span>
+          <input id="secTls" type="checkbox" />
+        </div>
+        <div class="switch-row">
+          <span>Ghi nhật ký bảo mật</span>
+          <input id="secLog" type="checkbox" />
+        </div>
+      </div>
+      <button type="button" class="btn btn-primary" style="width:100%;margin-top:8px;flex:0 0 auto;" onclick="saveSecSettings()">Lưu cấu hình</button>
+    </div>
+  </div>
+
+  <div class="card profile-panel">
+    <div class="tab-row">
+      <div class="tab-group">
+        <button id="tabBtnAudit" type="button" class="tab-btn active" onclick="switchTab('audit')">Kiểm toán bảo mật</button>
+        <button id="tabBtnLogs" type="button" class="tab-btn" onclick="switchTab('logs')">Nhật ký</button>
+        <button id="tabBtnCloud" type="button" class="tab-btn" onclick="switchTab('cloud')">ThingsBoard Cloud</button>
+      </div>
+      <span id="auditScore" class="badge badge-good">--</span>
+    </div>
+
+    <div id="tabAudit" class="tab-body">
+      <table class="clean-table table-fill">
+        <thead>
+          <tr>
+            <th style="width:62px;">Mã</th>
+            <th style="width:200px;">Tiêu chí</th>
+            <th style="width:92px;">Trạng thái</th>
+            <th>Chi tiết</th>
+          </tr>
+        </thead>
+        <tbody id="auditBody"></tbody>
+      </table>
+    </div>
+
+    <div id="tabLogs" class="tab-body" style="display:none;">
+      <table class="clean-table">
+        <thead>
+          <tr>
+            <th style="width:140px;">Thời gian</th>
+            <th style="width:86px;">Mức độ</th>
+            <th style="width:155px;">Sự kiện</th>
+            <th style="width:115px;">IP</th>
+            <th>Chi tiết</th>
+          </tr>
+        </thead>
+        <tbody id="secLogsBody"></tbody>
+      </table>
+    </div>
+
+    <div id="tabCloud" class="tab-body" style="display:none;flex-direction:column;gap:14px;padding-top:6px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:14px;font-weight:700;">Đồng bộ dữ liệu số ẩn danh lên ThingsBoard Cloud</span>
+        <span id="tbStatusBadge" class="badge badge-away">Chưa bật</span>
+      </div>
+
+      <div class="grid-2" style="gap:12px;">
+        <div class="form-group" style="margin:0;">
+          <label for="tbHost">Máy chủ ThingsBoard</label>
+          <input id="tbHost" class="input" placeholder="thingsboard.cloud" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label for="tbTransport">Giao thức mã hóa</label>
+          <select id="tbTransport" class="select">
+            <option value="auto">Tự động - MQTTS ưu tiên, dự phòng HTTPS</option>
+            <option value="https">HTTPS cổng 443</option>
+            <option value="mqtts">MQTTS cổng 8883</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="grid-2" style="gap:12px;">
+        <div class="form-group" style="margin:0;">
+          <label for="tbToken">Access Token thiết bị</label>
+          <input id="tbToken" type="password" class="input" placeholder="Nhập Access Token mới để cập nhật" />
+        </div>
+        <div class="form-group" style="margin:0;">
+          <label for="tbInterval">Chu kỳ gửi, giây</label>
+          <input id="tbInterval" type="number" min="2" max="60" class="input" value="5" />
+        </div>
+      </div>
+
+      <div class="switch-row" style="border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding:10px 0;">
+        <span>Kích hoạt đồng bộ ThingsBoard Cloud</span>
+        <input id="tbEnabled" type="checkbox" />
+      </div>
+
+      <div class="grid-4">
+        <div class="metric-tile">
+          <div class="stat-label">Giao thức chạy</div>
+          <strong id="tbActiveProto">--</strong>
+        </div>
+        <div class="metric-tile">
+          <div class="stat-label">Access Token</div>
+          <strong id="tbTokenState">Chưa cấu hình</strong>
+        </div>
+        <div class="metric-tile">
+          <div class="stat-label">Đã gửi</div>
+          <strong id="tbSentCount">0</strong>
+        </div>
+        <div class="metric-tile">
+          <div class="stat-label">Cập nhật cuối</div>
+          <strong id="tbLastOk">--</strong>
+        </div>
+      </div>
+
+      <div id="tbErrBox" class="alert-box alert-error" style="display:none;margin:0;"></div>
+
+      <div class="btn-row" style="justify-content:flex-end;">
+        <button type="button" class="btn" onclick="testThingsBoard()">Gửi thử ngay</button>
+        <button type="button" class="btn btn-primary" onclick="saveThingsBoard()">Lưu kết nối</button>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  function cleanCopy(s) {
+    return String(s || "").split(" \x26 ").join(", ").split("\x26").join(", ").split(" \x28").join(", ").split("\x28").join(", ").split("\x29").join("");
+  }
+
+  function switchTab(name) {
+    const isAudit = name === "audit";
+    const isLogs = name === "logs";
+    const isCloud = name === "cloud";
+    document.getElementById("tabAudit").style.display = isAudit ? "flex" : "none";
+    document.getElementById("tabLogs").style.display = isLogs ? "flex" : "none";
+    document.getElementById("tabCloud").style.display = isCloud ? "flex" : "none";
+    document.getElementById("tabBtnAudit").classList.toggle("active", isAudit);
+    document.getElementById("tabBtnLogs").classList.toggle("active", isLogs);
+    document.getElementById("tabBtnCloud").classList.toggle("active", isCloud);
+  }
+
+  function showBox(okMsg, errMsg) {
+    const okEl = document.getElementById("profMsg");
+    const errEl = document.getElementById("profErr");
+    okEl.style.display = okMsg ? "block" : "none";
+    errEl.style.display = errMsg ? "block" : "none";
+    if (okMsg) okEl.textContent = cleanCopy(okMsg);
+    if (errMsg) errEl.textContent = cleanCopy(errMsg);
+  }
+
+  async function saveProfile() {
+    const name = document.getElementById("displayName").value;
+    const r = await apiFetch("/api/profile", { method: "POST", body: { display_name: name } });
+    const d = await r.json();
+    if (d.ok) showToast("Đã lưu tên hiển thị");
+  }
+
+  async function changePassword() {
+    const cur = document.getElementById("curPw").value;
+    const nw = document.getElementById("newPw").value;
+    const r = await apiFetch("/api/profile/password", { method: "POST", body: { current_password: cur, new_password: nw } });
+    const d = await r.json();
+    if (d.ok) {
+      document.getElementById("curPw").value = "";
+      document.getElementById("newPw").value = "";
+      showBox("", "");
+      showToast("Đã đổi mật khẩu");
+      loadSecurityAudit();
+    } else {
+      showBox("", d.message || "Không thể đổi mật khẩu");
+    }
+  }
+
+  async function saveSecSettings() {
+    const body = {
+      allow_data_collection: document.getElementById("secCollect").checked,
+      save_alarm_snapshots: document.getElementById("secSnap").checked,
+      snapshot_skeleton_only: document.getElementById("secSkelSnap").checked,
+      tls_enabled: document.getElementById("secTls").checked,
+      security_logging: document.getElementById("secLog").checked,
+    };
+    const r = await apiFetch("/api/security/config", { method: "POST", body });
+    const d = await r.json();
+    if (d.ok) {
+      showToast("Đã lưu cấu hình");
+      renderAudit(d.audit);
+    }
+  }
+
+  function renderAudit(a) {
+    document.getElementById("auditScore").textContent = `${a.passed} / ${a.applicable} đạt`;
+    document.getElementById("secTls").checked = !!a.tls_configured;
+    document.getElementById("secLog").checked = !!a.security_logging;
+
+    const statusBadge = (s) => {
+      const m = { PASS: "badge-good", PARTIAL: "badge-warn", WARN: "badge-alarm", "N/A": "badge-na" };
+      return `<span class="badge ${m[s] || "badge-away"}">${s}</span>`;
+    };
+    document.getElementById("auditBody").innerHTML = (a.checks || []).slice(0, 10).map((c) => {
+      const nm = cleanCopy(c.name);
+      const dt = cleanCopy(c.detail);
+      return `<tr>
+        <td><strong>${c.id}</strong></td>
+        <td title="${nm}">${nm}</td>
+        <td>${statusBadge(c.status)}</td>
+        <td style="color:var(--muted);" title="${dt}">${dt}</td>
+      </tr>`;
+    }).join("");
+
+    const evs = (a.events || []).slice(0, 9);
+    document.getElementById("secLogsBody").innerHTML = evs.length === 0
+      ? `<tr><td colspan="5" style="color:var(--muted);">Chưa có sự kiện</td></tr>`
+      : evs.map((e) => {
+          const dt = new Date(e.ts * 1000).toLocaleString("vi-VN");
+          const cls = e.severity === "CRITICAL" ? "badge-alarm" : e.severity === "WARN" ? "badge-warn" : "badge-good";
+          const detail = cleanCopy(e.detail);
+          return `<tr>
+            <td>${dt}</td>
+            <td><span class="badge ${cls}">${e.severity}</span></td>
+            <td><strong>${e.event_type}</strong></td>
+            <td>${e.ip}</td>
+            <td title="${detail}">${detail}</td>
+          </tr>`;
+        }).join("");
+
+    if (a.thingsboard) renderThingsBoard(a.thingsboard);
+  }
+
+  function renderThingsBoard(tb) {
+    document.getElementById("tbEnabled").checked = !!tb.enabled;
+    document.getElementById("tbHost").value = tb.host || "thingsboard.cloud";
+    document.getElementById("tbTransport").value = tb.transport || "auto";
+    document.getElementById("tbInterval").value = tb.interval_sec || 5;
+    document.getElementById("tbActiveProto").textContent = (tb.transport_active || "none").toUpperCase();
+    document.getElementById("tbTokenState").textContent = tb.token_configured ? "Đã lưu an toàn" : "Chưa cấu hình";
+    document.getElementById("tbSentCount").textContent = String(tb.sent_count || 0);
+    document.getElementById("tbLastOk").textContent = tb.last_ok_ts
+      ? new Date(tb.last_ok_ts * 1000).toLocaleTimeString("vi-VN")
+      : "--";
+
+    const badge = document.getElementById("tbStatusBadge");
+    if (!tb.enabled) {
+      badge.className = "badge badge-away";
+      badge.textContent = "Chưa bật";
+    } else if (tb.connected) {
+      badge.className = "badge badge-good";
+      badge.textContent = "Đã kết nối";
+    } else {
+      badge.className = "badge badge-warn";
+      badge.textContent = "Chờ kết nối";
+    }
+
+    const errBox = document.getElementById("tbErrBox");
+    if (tb.last_error) {
+      errBox.style.display = "block";
+      errBox.textContent = cleanCopy(tb.last_error);
+    } else {
+      errBox.style.display = "none";
+    }
+  }
+
+  async function saveThingsBoard() {
+    const body = {
+      enabled: document.getElementById("tbEnabled").checked,
+      host: document.getElementById("tbHost").value.trim() || "thingsboard.cloud",
+      transport: document.getElementById("tbTransport").value,
+      interval_sec: Number(document.getElementById("tbInterval").value) || 5,
+    };
+    const tok = document.getElementById("tbToken").value.trim();
+    if (tok) body.token = tok;
+    const r = await apiFetch("/api/cloud/thingsboard", { method: "POST", body });
+    const d = await r.json();
+    if (d.ok) {
+      document.getElementById("tbToken").value = "";
+      showToast("Đã lưu cấu hình ThingsBoard Cloud");
+      if (d.audit) renderAudit(d.audit);
+    }
+  }
+
+  async function testThingsBoard() {
+    await saveThingsBoard();
+    const r = await apiFetch("/api/cloud/thingsboard/test", { method: "POST", body: {} });
+    const d = await r.json();
+    showToast(cleanCopy(d.message || (d.ok ? "Kết nối thành công" : "Kết nối thất bại")));
+    if (d.audit) renderAudit(d.audit);
+  }
+
+  async function loadSecurityAudit() {
+    const [rSec, rCfg] = await Promise.all([apiFetch("/api/security"), apiFetch("/api/config")]);
+    const a = await rSec.json();
+    const cfg = await rCfg.json();
+    document.getElementById("secCollect").checked = !!cfg.allow_data_collection;
+    document.getElementById("secSnap").checked = !!cfg.save_alarm_snapshots;
+    document.getElementById("secSkelSnap").checked = !!cfg.snapshot_skeleton_only;
+    renderAudit(a);
+  }
+
+  loadSecurityAudit();
+</script>
+{% endblock %}

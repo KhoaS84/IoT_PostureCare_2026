@@ -1,0 +1,8 @@
+# Phiên bản của sklearn/xgboost PHẢI khớp lúc huấn luyện (xem weight/metadata.json)
+numpy
+pandas
+joblib==1.6.0
+scikit-learn==1.6.1
+xgboost==3.4.1
+mediapipe
+opencv-python

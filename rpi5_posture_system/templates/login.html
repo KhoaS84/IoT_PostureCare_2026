@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Đăng nhập - PostureCare</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}" />
+</head>
+<body>
+  <div class="auth-wrap">
+    <div class="auth-card">
+      <div class="auth-brand">PostureCare</div>
+      <h1 class="auth-title">Đăng nhập</h1>
+
+      {% if error %}
+      <div class="alert-box alert-error">{{ error }}</div>
+      {% endif %}
+
+      <form method="post" action="{{ url_for('login_page') }}">
+        <input type="hidden" name="next" value="{{ next_url }}" />
+        <div class="form-group">
+          <label for="username">Tên đăng nhập</label>
+          <input id="username" name="username" type="text" class="input" value="{{ username }}" placeholder="Nhập tên đăng nhập" required autofocus />
+        </div>
+        <div class="form-group">
+          <label for="password">Mật khẩu</label>
+          <input id="password" name="password" type="password" class="input" placeholder="Nhập mật khẩu" required />
+        </div>
+        <button type="submit" class="btn btn-primary" style="width:100%;margin-top:8px;padding:10px;">Đăng nhập</button>
+      </form>
+    </div>
+  </div>
+</body>
+</html>

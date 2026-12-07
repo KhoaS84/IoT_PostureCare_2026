@@ -1,0 +1,6 @@
+﻿Dataset_Zip,Size_MB,Images,YOLO_Txt_Labels,Mislabeled_Detected,Unlabeled_Detected,Audit_Note
+Sitting Posture Detection.v2i.yolov8.zip,30.52,918,918,0,0,Clean YOLO BBox
+Sitting Posture.v2i.multiclass.zip,74.6,1595,0,40,3,Multi-class CSV: detected 40 filename-vs-label mismatches & 3 unlabeled rows
+sitting posture.v3i.yolov8.zip,34.1,655,655,0,0,"YOLO-Pose 3-Keypoint [Hip, Shoulder, Head/Ear] (Side-View)"
+sitting-posture.v1i.yolov8.zip,4.71,154,154,0,0,Clean YOLO BBox
+sitting-posture.v2i.yolov8.zip,2.43,66,66,0,0,Clean YOLO BBox

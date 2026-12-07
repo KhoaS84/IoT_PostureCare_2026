@@ -1,0 +1,22 @@
+[Unit]
+Description=PostureCare IoT Edge AI Server on Raspberry Pi 5
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=raspi5
+Group=raspi5
+SupplementaryGroups=video gpio audio
+WorkingDirectory=/home/raspi5/IoT_Labs/LabCK/posture_ai_iot
+EnvironmentFile=-/home/raspi5/IoT_Labs/LabCK/posture_ai_iot/.env
+ExecStart=/home/raspi5/IoT_Labs/.venv/bin/python -u /home/raspi5/IoT_Labs/LabCK/posture_ai_iot/app.py --host 0.0.0.0 --port 8000 --fps 12
+Restart=always
+RestartSec=4
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ReadWritePaths=/home/raspi5/IoT_Labs/LabCK/posture_ai_iot/data /home/raspi5/IoT_Labs/LabCK/posture_ai_iot
+
+[Install]
+WantedBy=multi-user.target

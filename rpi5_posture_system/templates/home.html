@@ -1,0 +1,135 @@
+{% extends "base.html" %}
+{% block title %}Trang chủ - PostureCare{% endblock %}
+
+{% block content %}
+<div class="home-grid">
+  <div class="home-top-row">
+    <div class="card home-kpi-card">
+      <div class="home-kpi-head">
+        <span class="stat-label">Ngồi chuẩn</span>
+        <span class="badge badge-away">{{ today }}</span>
+      </div>
+      <div class="home-kpi-num" style="color:var(--good);">
+        {% if day_stats.good_pct is not none %}{{ day_stats.good_pct }}%{% else %}--{% endif %}
+      </div>
+      <div class="home-kpi-sub">{{ (day_stats.good_sec / 60) | round(1) }} phút chuẩn</div>
+    </div>
+
+    <div class="card home-kpi-card">
+      <div class="home-kpi-head">
+        <span class="stat-label">Thời gian ngồi</span>
+      </div>
+      <div class="home-kpi-num">{{ (day_stats.active_sec / 60) | round(1) }} phút</div>
+      <div class="home-kpi-sub">{{ day_stats.total_rows }} mẫu ghi nhận</div>
+    </div>
+
+    <div class="card home-kpi-card">
+      <div class="home-kpi-head">
+        <span class="stat-label">Cảnh báo</span>
+      </div>
+      <div class="home-kpi-num" style="{% if day_stats.alarms_count > 0 %}color:var(--alarm);{% endif %}">{{ day_stats.alarms_count }}</div>
+      <div class="home-kpi-sub">Hôm nay</div>
+    </div>
+  </div>
+
+  <div class="home-bottom-row">
+    <div class="card home-action-card">
+      <div>
+        <span id="homeMonBadge" class="badge {% if monitoring_active %}badge-good{% else %}badge-away{% endif %}">
+          {% if monitoring_active %}Đang hoạt động{% else %}Tạm dừng{% endif %}
+        </span>
+        <h2 class="home-action-title">Giám sát trực tiếp</h2>
+        <div class="home-action-sub">Camera thời gian thực</div>
+      </div>
+
+      <div class="home-mini-tiles">
+        <div class="home-mini-tile">
+          <div class="stat-label">Trạng thái</div>
+          <div class="stat-val" id="homeStateText">{% if monitoring_active %}Đang giám sát{% else %}Tạm dừng{% endif %}</div>
+        </div>
+        <div class="home-mini-tile">
+          <div class="stat-label">Tốc độ</div>
+          <div class="stat-val" id="homeFpsText">-- FPS</div>
+        </div>
+      </div>
+
+      <a href="{{ url_for('live_page') }}" class="btn btn-primary btn-lg" style="width:100%;">Mở trực tiếp</a>
+    </div>
+
+    <div class="card home-action-card">
+      <div>
+        <span class="badge badge-away">Chỉ đọc</span>
+        <h2 class="home-action-title">Lịch sử 24 giờ</h2>
+        <div class="home-action-sub">Khung xương 3D</div>
+      </div>
+
+      <div class="home-mini-tiles">
+        <div class="home-mini-tile">
+          <div class="stat-label">Ngày</div>
+          <div class="stat-val">{{ today }}</div>
+        </div>
+        <div class="home-mini-tile">
+          <div class="stat-label">Dữ liệu</div>
+          <div class="stat-val">{{ day_stats.total_rows }} mẫu</div>
+        </div>
+      </div>
+
+      <a href="{{ url_for('history_page') }}" class="btn btn-lg" style="width:100%;">Xem lịch sử</a>
+    </div>
+
+    <div class="card home-action-card">
+      <div>
+        <span id="homeSecBadge" class="badge badge-good">An toàn</span>
+        <h2 class="home-action-title">Bảo mật</h2>
+        <div class="home-action-sub">{{ current_user.display_name }}</div>
+      </div>
+
+      <div class="home-mini-tiles">
+        <div class="home-mini-tile">
+          <div class="stat-label">Thiết bị</div>
+          <div class="stat-val" id="homeBackendText">Raspberry Pi 5</div>
+        </div>
+        <div class="home-mini-tile">
+          <div class="stat-label">Tài khoản</div>
+          <div class="stat-val">Đã xác thực</div>
+        </div>
+      </div>
+
+      <a href="{{ url_for('profile_page') }}" class="btn btn-lg" style="width:100%;">Cài đặt bảo mật</a>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  window.onMonitoringChanged = function(active) {
+    const t = document.getElementById("homeStateText");
+    const b = document.getElementById("homeMonBadge");
+    if (t) t.textContent = active ? "Đang giám sát" : "Tạm dừng";
+    if (b) {
+      b.className = "badge " + (active ? "badge-good" : "badge-away");
+      b.textContent = active ? "Đang hoạt động" : "Tạm dừng";
+    }
+  };
+
+  (async function loadLiveSummary() {
+    try {
+      const r = await apiFetch("/api/status");
+      if (!r.ok) return;
+      const d = await r.json();
+      syncMonitoringPill(d.monitoring_active);
+      const bk = document.getElementById("homeBackendText");
+      const fps = document.getElementById("homeFpsText");
+      const sb = document.getElementById("homeSecBadge");
+      if (bk) bk.textContent = d.camera_backend || "Raspberry Pi 5";
+      if (fps) fps.textContent = (d.fps || 0) + " FPS";
+      if (sb) {
+        const hasWarn = (d.sec_alerts_1h || 0) > 0;
+        sb.className = "badge " + (hasWarn ? "badge-alarm" : "badge-good");
+        sb.textContent = hasWarn ? "Có cảnh báo" : "An toàn";
+      }
+    } catch (e) {}
+  })();
+</script>
+{% endblock %}

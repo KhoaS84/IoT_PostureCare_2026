@@ -1,0 +1,112 @@
+{
+  "roboflow_audit": [
+    {
+      "Dataset_Zip": "Sitting Posture Detection.v2i.yolov8.zip",
+      "Size_MB": 30.52,
+      "Images": 918,
+      "YOLO_Txt_Labels": 918,
+      "Mislabeled_Detected": 0,
+      "Unlabeled_Detected": 0,
+      "Audit_Note": "Clean YOLO BBox"
+    },
+    {
+      "Dataset_Zip": "Sitting Posture.v2i.multiclass.zip",
+      "Size_MB": 74.6,
+      "Images": 1595,
+      "YOLO_Txt_Labels": 0,
+      "Mislabeled_Detected": 40,
+      "Unlabeled_Detected": 3,
+      "Audit_Note": "Multi-class CSV: detected 40 filename-vs-label mismatches & 3 unlabeled rows"
+    },
+    {
+      "Dataset_Zip": "sitting posture.v3i.yolov8.zip",
+      "Size_MB": 34.1,
+      "Images": 655,
+      "YOLO_Txt_Labels": 655,
+      "Mislabeled_Detected": 0,
+      "Unlabeled_Detected": 0,
+      "Audit_Note": "YOLO-Pose 3-Keypoint [Hip, Shoulder, Head/Ear] (Side-View)"
+    },
+    {
+      "Dataset_Zip": "sitting-posture.v1i.yolov8.zip",
+      "Size_MB": 4.71,
+      "Images": 154,
+      "YOLO_Txt_Labels": 154,
+      "Mislabeled_Detected": 0,
+      "Unlabeled_Detected": 0,
+      "Audit_Note": "Clean YOLO BBox"
+    },
+    {
+      "Dataset_Zip": "sitting-posture.v2i.yolov8.zip",
+      "Size_MB": 2.43,
+      "Images": 66,
+      "YOLO_Txt_Labels": 66,
+      "Mislabeled_Detected": 0,
+      "Unlabeled_Detected": 0,
+      "Audit_Note": "Clean YOLO BBox"
+    }
+  ],
+  "kpt3_total_samples": 655,
+  "kpt3_benchmark": [
+    {
+      "Model": "ALIGN Angle-Rule (3-Keypoint)",
+      "Params": "N/A",
+      "CV5_Acc(%)": 96.18,
+      "CV5_Std(%)": 2.1,
+      "CV5_F1(%)": 94.73,
+      "CV5_AUC": 0.9428,
+      "Official_Test_Acc(%)": 85.19,
+      "CPU_Latency_us": 0.2
+    },
+    {
+      "Model": "Side-View KNN (k=7)",
+      "Params": "N/A",
+      "CV5_Acc(%)": 99.54,
+      "CV5_Std(%)": 0.37,
+      "CV5_F1(%)": 99.36,
+      "CV5_AUC": 0.9967,
+      "Official_Test_Acc(%)": 100.0,
+      "CPU_Latency_us": 293.6
+    },
+    {
+      "Model": "Side-View SVM (RBF)",
+      "Params": "N/A",
+      "CV5_Acc(%)": 97.4,
+      "CV5_Std(%)": 1.42,
+      "CV5_F1(%)": 96.4,
+      "CV5_AUC": 0.9922,
+      "Official_Test_Acc(%)": 100.0,
+      "CPU_Latency_us": 70.1
+    },
+    {
+      "Model": "Side-View Random Forest",
+      "Params": "N/A",
+      "CV5_Acc(%)": 99.69,
+      "CV5_Std(%)": 0.37,
+      "CV5_F1(%)": 99.57,
+      "CV5_AUC": 0.9998,
+      "Official_Test_Acc(%)": 100.0,
+      "CPU_Latency_us": 5183.1
+    },
+    {
+      "Model": "Side-View MLP (6-feat)",
+      "Params": 2402,
+      "CV5_Acc(%)": 96.95,
+      "CV5_Std(%)": 1.87,
+      "CV5_F1(%)": 95.8,
+      "CV5_AUC": 0.9942,
+      "Official_Test_Acc(%)": 100.0,
+      "CPU_Latency_us": 67.8
+    },
+    {
+      "Model": "Side-View KAN (6-feat)",
+      "Params": 672,
+      "CV5_Acc(%)": 96.95,
+      "CV5_Std(%)": 1.87,
+      "CV5_F1(%)": 95.8,
+      "CV5_AUC": 0.9941,
+      "Official_Test_Acc(%)": 100.0,
+      "CPU_Latency_us": 451.3
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+﻿Model,Input_Dim,Params,Frontal_LOSO_Acc(%),Frontal_LOSO_Std(%),Frontal_MacroF1(%),MultiView_LOSO_Acc(%),MultiView_LOSO_Std(%),Binary_GoodBad_Acc(%),Bad_Posture_Recall(%),CPU_Latency_us
+Raw-3D MLP (Baseline Paper),21,6686,96.48,2.14,95.97,37.59,7.61,96.97,98.52,98.5
+Raw-3D KAN (No View-Norm),21,2912,95.96,2.77,95.12,39.11,9.3,96.79,97.46,577.1
+View-Inv KNN (k=7),27,N/A,91.48,6.07,89.78,90.51,5.29,92.23,91.55,1033.0
+View-Inv Random Forest,27,N/A,96.76,2.89,95.63,95.17,2.98,97.04,96.42,27276.4
+View-Inv SVM (RBF),27,N/A,94.84,3.26,93.88,93.66,3.11,95.08,95.69,193.3
+View-Inv Upper-Body MLP (Ours),27,6992,95.05,2.51,94.95,93.82,2.58,95.36,97.61,109.0
+View-Inv Upper-Body KAN (Ours),27,3584,94.31,3.05,93.91,93.44,2.77,94.84,96.37,576.9

@@ -1,0 +1,112 @@
+{
+  "dataset": "MultiPosture (Zenodo 14230872)",
+  "n_samples": 4794,
+  "n_subjects": 13,
+  "upper_classes": [
+    "TUP",
+    "TLF",
+    "TLB",
+    "TLL",
+    "TLR"
+  ],
+  "onnx_exported": false,
+  "fsm_verification": {
+    "demo_transient_false_alarms": 0,
+    "demo_sustained_true_alarms": 1,
+    "work_transient_false_alarms": 0,
+    "work_warning_ticks": 49
+  },
+  "benchmark_summary": [
+    {
+      "Model": "Raw-3D MLP (Baseline Paper)",
+      "Input_Dim": 21,
+      "Params": 6686,
+      "Frontal_LOSO_Acc(%)": 96.48,
+      "Frontal_LOSO_Std(%)": 2.14,
+      "Frontal_MacroF1(%)": 95.97,
+      "MultiView_LOSO_Acc(%)": 37.59,
+      "MultiView_LOSO_Std(%)": 7.61,
+      "Binary_GoodBad_Acc(%)": 96.97,
+      "Bad_Posture_Recall(%)": 98.52,
+      "CPU_Latency_us": 98.5
+    },
+    {
+      "Model": "Raw-3D KAN (No View-Norm)",
+      "Input_Dim": 21,
+      "Params": 2912,
+      "Frontal_LOSO_Acc(%)": 95.96,
+      "Frontal_LOSO_Std(%)": 2.77,
+      "Frontal_MacroF1(%)": 95.12,
+      "MultiView_LOSO_Acc(%)": 39.11,
+      "MultiView_LOSO_Std(%)": 9.3,
+      "Binary_GoodBad_Acc(%)": 96.79,
+      "Bad_Posture_Recall(%)": 97.46,
+      "CPU_Latency_us": 577.1
+    },
+    {
+      "Model": "View-Inv KNN (k=7)",
+      "Input_Dim": 27,
+      "Params": "N/A",
+      "Frontal_LOSO_Acc(%)": 91.48,
+      "Frontal_LOSO_Std(%)": 6.07,
+      "Frontal_MacroF1(%)": 89.78,
+      "MultiView_LOSO_Acc(%)": 90.51,
+      "MultiView_LOSO_Std(%)": 5.29,
+      "Binary_GoodBad_Acc(%)": 92.23,
+      "Bad_Posture_Recall(%)": 91.55,
+      "CPU_Latency_us": 1033.0
+    },
+    {
+      "Model": "View-Inv Random Forest",
+      "Input_Dim": 27,
+      "Params": "N/A",
+      "Frontal_LOSO_Acc(%)": 96.76,
+      "Frontal_LOSO_Std(%)": 2.89,
+      "Frontal_MacroF1(%)": 95.63,
+      "MultiView_LOSO_Acc(%)": 95.17,
+      "MultiView_LOSO_Std(%)": 2.98,
+      "Binary_GoodBad_Acc(%)": 97.04,
+      "Bad_Posture_Recall(%)": 96.42,
+      "CPU_Latency_us": 27276.4
+    },
+    {
+      "Model": "View-Inv SVM (RBF)",
+      "Input_Dim": 27,
+      "Params": "N/A",
+      "Frontal_LOSO_Acc(%)": 94.84,
+      "Frontal_LOSO_Std(%)": 3.26,
+      "Frontal_MacroF1(%)": 93.88,
+      "MultiView_LOSO_Acc(%)": 93.66,
+      "MultiView_LOSO_Std(%)": 3.11,
+      "Binary_GoodBad_Acc(%)": 95.08,
+      "Bad_Posture_Recall(%)": 95.69,
+      "CPU_Latency_us": 193.3
+    },
+    {
+      "Model": "View-Inv Upper-Body MLP (Ours)",
+      "Input_Dim": 27,
+      "Params": 6992,
+      "Frontal_LOSO_Acc(%)": 95.05,
+      "Frontal_LOSO_Std(%)": 2.51,
+      "Frontal_MacroF1(%)": 94.95,
+      "MultiView_LOSO_Acc(%)": 93.82,
+      "MultiView_LOSO_Std(%)": 2.58,
+      "Binary_GoodBad_Acc(%)": 95.36,
+      "Bad_Posture_Recall(%)": 97.61,
+      "CPU_Latency_us": 109.0
+    },
+    {
+      "Model": "View-Inv Upper-Body KAN (Ours)",
+      "Input_Dim": 27,
+      "Params": 3584,
+      "Frontal_LOSO_Acc(%)": 94.31,
+      "Frontal_LOSO_Std(%)": 3.05,
+      "Frontal_MacroF1(%)": 93.91,
+      "MultiView_LOSO_Acc(%)": 93.44,
+      "MultiView_LOSO_Std(%)": 2.77,
+      "Binary_GoodBad_Acc(%)": 94.84,
+      "Bad_Posture_Recall(%)": 96.37,
+      "CPU_Latency_us": 576.9
+    }
+  ]
+}

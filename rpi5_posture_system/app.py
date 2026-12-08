@@ -325,18 +325,30 @@ def _tb_rpc_handler(method: str, params: dict) -> dict:
     if ENGINE is None:
         return {"ok": False, "error": "engine_unavailable"}
     m = str(method or "").strip()
+    if m == "getMonitoring":
+        return bool(ENGINE.monitoring_active)
     if m == "setMonitoring":
         active = bool(params.get("active", params.get("value", True)))
         res = ENGINE.set_monitoring(active)
+        if TB_CLIENT is not None:
+            TB_CLIENT.push_now()
         _log_sec("CLOUD_RPC", f"ThingsBoard điều khiển {'BẬT' if active else 'TẠM DỪNG'} giám sát", severity="INFO")
-        return res
+        return bool(res.get("monitoring_active", active))
     if m == "testAlarm":
         ENGINE.test_alarm()
         _log_sec("CLOUD_RPC", "ThingsBoard kích hoạt thử còi cảnh báo", severity="INFO")
         return {"ok": True}
     if m == "calibrate":
         res = ENGINE.calibrate_upright()
+        if TB_CLIENT is not None:
+            TB_CLIENT.push_now()
         _log_sec("CLOUD_RPC", "ThingsBoard kích hoạt hiệu chuẩn tư thế", severity="INFO")
+        return res
+    if m == "resetCalibration":
+        res = ENGINE.reset_calibration()
+        if TB_CLIENT is not None:
+            TB_CLIENT.push_now()
+        _log_sec("CLOUD_RPC", "ThingsBoard đặt lại hiệu chuẩn về mốc 0°", severity="INFO")
         return res
     if m == "snooze":
         mins = float(params.get("minutes", params.get("value", 5.0)))

@@ -281,113 +281,122 @@ def test_webapp_session_auth_pause_history_and_security() -> None:
 
     with tempfile.TemporaryDirectory() as td:
         tdir = Path(td)
-        eng = DualPostureEngine(pose_variant="full")
-        eng.db = PostureDatabase(tdir / "sec_test.db")
-        eng.snapshots_dir = tdir / "snapshots"
-        eng.snapshots_dir.mkdir(parents=True, exist_ok=True)
-        wa.ENGINE = eng
-        wa._AUTH_FAILS.clear()
-        wa._ensure_default_user()
+        from thingsboard_client import ThingsBoardClient
 
-        c = wa.app.test_client()
+        orig_env_path = wa.ENV_PATH
+        orig_tb = wa.TB_CLIENT
+        wa.ENV_PATH = tdir / ".env"
+        wa.TB_CLIENT = ThingsBoardClient(telemetry_provider=lambda: {}, enabled=False, host="thingsboard.cloud", token="")
+        try:
+            eng = DualPostureEngine(pose_variant="full")
+            eng.db = PostureDatabase(tdir / "sec_test.db")
+            eng.snapshots_dir = tdir / "snapshots"
+            eng.snapshots_dir.mkdir(parents=True, exist_ok=True)
+            wa.ENGINE = eng
+            wa._AUTH_FAILS.clear()
+            wa._ensure_default_user()
 
-        # Test 10: Unauthenticated pages redirect -> /login; API & video_feed return 401
-        r_home = c.get("/")
-        assert r_home.status_code == 302 and "/login" in r_home.headers["Location"]
-        assert c.get("/live").status_code == 302
-        assert c.get("/history").status_code == 302
-        assert c.get("/api/status").status_code == 401
-        assert c.get("/video_feed").status_code == 401
+            c = wa.app.test_client()
 
-        # Test 11: Login with default password forces redirect -> /change-password
-        r_bad = c.post("/login", data={"username": "admin", "password": "WrongPassword1"})
-        assert r_bad.status_code == 401
-        r_login = c.post("/login", data={"username": "admin", "password": wa.DEFAULT_ADMIN_PASS})
-        assert r_login.status_code == 302 and "/change-password" in r_login.headers["Location"]
-        assert c.get("/").status_code == 302 and "/change-password" in c.get("/").headers["Location"]
-        assert c.get("/api/status").status_code == 403
+            # Test 10: Unauthenticated pages redirect -> /login; API & video_feed return 401
+            r_home = c.get("/")
+            assert r_home.status_code == 302 and "/login" in r_home.headers["Location"]
+            assert c.get("/live").status_code == 302
+            assert c.get("/history").status_code == 302
+            assert c.get("/api/status").status_code == 401
+            assert c.get("/video_feed").status_code == 401
 
-        # Change default password using session CSRF token -> unlocks full app
-        r_cp_get = c.get("/change-password")
-        m_tok = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_cp_get.get_data(as_text=True))
-        assert m_tok is not None
-        csrf = m_tok.group(1)
+            # Test 11: Login with default password forces redirect -> /change-password
+            r_bad = c.post("/login", data={"username": "admin", "password": "WrongPassword1"})
+            assert r_bad.status_code == 401
+            r_login = c.post("/login", data={"username": "admin", "password": wa.DEFAULT_ADMIN_PASS})
+            assert r_login.status_code == 302 and "/change-password" in r_login.headers["Location"]
+            assert c.get("/").status_code == 302 and "/change-password" in c.get("/").headers["Location"]
+            assert c.get("/api/status").status_code == 403
 
-        r_cp = c.post(
-            "/change-password",
-            data={
-                "csrf_token": csrf,
-                "current_password": wa.DEFAULT_ADMIN_PASS,
-                "new_password": "PostureCare9",
-                "confirm_password": "PostureCare9",
-            },
-        )
-        assert r_cp.status_code == 302 and r_cp.headers["Location"].endswith("/")
+            # Change default password using session CSRF token -> unlocks full app
+            r_cp_get = c.get("/change-password")
+            m_tok = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_cp_get.get_data(as_text=True))
+            assert m_tok is not None
+            csrf = m_tok.group(1)
 
-        # Refresh CSRF from authenticated home page
-        home_html = c.get("/").get_data(as_text=True)
-        csrf2 = re.search(r'name="csrf-token"\s+content="([^"]+)"', home_html).group(1)
-        hdr = {"X-CSRF-Token": csrf2, "X-Requested-With": "PostureCare"}
+            r_cp = c.post(
+                "/change-password",
+                data={
+                    "csrf_token": csrf,
+                    "current_password": wa.DEFAULT_ADMIN_PASS,
+                    "new_password": "PostureCare9",
+                    "confirm_password": "PostureCare9",
+                },
+            )
+            assert r_cp.status_code == 302 and r_cp.headers["Location"].endswith("/")
 
-        # All 4 pages accessible after password change
-        assert c.get("/live").status_code == 200
-        assert c.get("/history").status_code == 200
-        assert c.get("/profile").status_code == 200
+            # Refresh CSRF from authenticated home page
+            home_html = c.get("/").get_data(as_text=True)
+            csrf2 = re.search(r'name="csrf-token"\s+content="([^"]+)"', home_html).group(1)
+            hdr = {"X-CSRF-Token": csrf2, "X-Requested-With": "PostureCare"}
 
-        # Test 12: Keep-alive, Pause/Resume monitoring, Read-Only History 24h & CSRF 403
-        ka = json.loads(c.get("/api/keep_alive").data)
-        assert ka["alive"] is True and ka["monitoring_active"] is True
-        assert c.post("/api/monitoring", json={"active": False}).status_code == 403  # missing CSRF
-        r_pause = c.post("/api/monitoring", json={"active": False}, headers=hdr)
-        assert r_pause.status_code == 200 and json.loads(r_pause.data)["monitoring_active"] is False
-        r_resume = c.post("/api/monitoring", json={"active": True}, headers=hdr)
-        assert r_resume.status_code == 200 and json.loads(r_resume.data)["monitoring_active"] is True
+            # All 4 pages accessible after password change
+            assert c.get("/live").status_code == 200
+            assert c.get("/history").status_code == 200
+            assert c.get("/profile").status_code == 200
 
-        today = dt.date.today().strftime("%Y-%m-%d")
-        snap_file = eng.snapshots_dir / today / "alarm_test.jpg"
-        snap_file.parent.mkdir(parents=True, exist_ok=True)
-        snap_file.write_bytes(b"\xff\xd8\xff\xe0TESTJPEG\xff\xd9")
-        ev_id = eng.db.log_sample("dir1_kan", "ALARM", "TLF", 0.95, 25.0, 1.0, 46.0, 12.0, True, image_path=f"{today}/alarm_test.jpg")
-        assert c.get(f"/api/history/day?date={today}").status_code == 200
-        assert c.get(f"/api/history/image/{ev_id}").status_code == 200
+            # Test 12: Keep-alive, Pause/Resume monitoring, Read-Only History 24h & CSRF 403
+            ka = json.loads(c.get("/api/keep_alive").data)
+            assert ka["alive"] is True and ka["monitoring_active"] is True
+            assert c.post("/api/monitoring", json={"active": False}).status_code == 403  # missing CSRF
+            r_pause = c.post("/api/monitoring", json={"active": False}, headers=hdr)
+            assert r_pause.status_code == 200 and json.loads(r_pause.data)["monitoring_active"] is False
+            r_resume = c.post("/api/monitoring", json={"active": True}, headers=hdr)
+            assert r_resume.status_code == 200 and json.loads(r_resume.data)["monitoring_active"] is True
 
-        # I6 & I7 honesty check (I6=N/A when ThingsBoard disabled, I7=N/A no separate Mobile app)
-        audit = json.loads(c.get("/api/security").data)
-        assert next(x for x in audit["checks"] if x["id"] == "I6")["status"] == "N/A"
-        assert next(x for x in audit["checks"] if x["id"] == "I7")["status"] == "N/A"
-        assert next(x for x in audit["checks"] if x["id"] == "I1")["status"] == "PASS"
+            today = dt.date.today().strftime("%Y-%m-%d")
+            snap_file = eng.snapshots_dir / today / "alarm_test.jpg"
+            snap_file.parent.mkdir(parents=True, exist_ok=True)
+            snap_file.write_bytes(b"\xff\xd8\xff\xe0TESTJPEG\xff\xd9")
+            ev_id = eng.db.log_sample("dir1_kan", "ALARM", "TLF", 0.95, 25.0, 1.0, 46.0, 12.0, True, image_path=f"{today}/alarm_test.jpg")
+            assert c.get(f"/api/history/day?date={today}").status_code == 200
+            assert c.get(f"/api/history/image/{ev_id}").status_code == 200
 
-        # ThingsBoard Cloud config API: token must never echo back in status
-        r_tb = c.post(
-            "/api/cloud/thingsboard",
-            json={"enabled": True, "host": "thingsboard.cloud", "token": "SecretDemoTok123", "transport": "https"},
-            headers=hdr,
-        )
-        assert r_tb.status_code == 200
-        tb_resp = json.loads(r_tb.data)
-        assert tb_resp["thingsboard"]["token_configured"] is True
-        assert "SecretDemoTok123" not in r_tb.data.decode("utf-8")
-        # Reset TB disabled so test leaves clean state
-        c.post("/api/cloud/thingsboard", json={"enabled": False}, headers=hdr)
+            # I6 & I7 honesty check (I6=N/A when ThingsBoard disabled, I7=N/A no separate Mobile app)
+            audit = json.loads(c.get("/api/security").data)
+            assert next(x for x in audit["checks"] if x["id"] == "I6")["status"] == "N/A"
+            assert next(x for x in audit["checks"] if x["id"] == "I7")["status"] == "N/A"
+            assert next(x for x in audit["checks"] if x["id"] == "I1")["status"] == "PASS"
 
-        # Test 13: Logout clears session -> redirects back to /login & blocks /api/history/image
-        r_out = c.post("/logout", headers=hdr)
-        assert r_out.status_code == 302 and "/login" in r_out.headers["Location"]
-        assert c.get("/").status_code == 302 and "/login" in c.get("/").headers["Location"]
-        assert c.get(f"/api/history/image/{ev_id}").status_code == 401
+            # ThingsBoard Cloud config API: token must never echo back in status
+            r_tb = c.post(
+                "/api/cloud/thingsboard",
+                json={"enabled": True, "host": "thingsboard.cloud", "token": "SecretDemoTok123", "transport": "https"},
+                headers=hdr,
+            )
+            assert r_tb.status_code == 200
+            tb_resp = json.loads(r_tb.data)
+            assert tb_resp["thingsboard"]["token_configured"] is True
+            assert "SecretDemoTok123" not in r_tb.data.decode("utf-8")
+            c.post("/api/cloud/thingsboard", json={"enabled": False}, headers=hdr)
 
-        # Brute-force lockout 429 on /login
-        wa._AUTH_FAILS.clear()
-        for _ in range(8):
-            assert c.post("/login", data={"username": "admin", "password": "BadPassword1"}).status_code == 401
-        assert c.post("/login", data={"username": "admin", "password": "PostureCare9"}).status_code == 429
+            # Test 13: Logout clears session -> redirects back to /login & blocks /api/history/image
+            r_out = c.post("/logout", headers=hdr)
+            assert r_out.status_code == 302 and "/login" in r_out.headers["Location"]
+            assert c.get("/").status_code == 302 and "/login" in c.get("/").headers["Location"]
+            assert c.get(f"/api/history/image/{ev_id}").status_code == 401
 
-        sec_logs = eng.db.get_security_logs(25)
-        ev_types = {e["event_type"] for e in sec_logs["events"]}
-        assert {"CSRF_BLOCKED", "LOGIN_FAIL", "ACCOUNT_LOCKOUT", "PASSWORD_CHANGED", "LOGOUT"}.issubset(ev_types)
+            # Brute-force lockout 429 on /login
+            wa._AUTH_FAILS.clear()
+            for _ in range(8):
+                assert c.post("/login", data={"username": "admin", "password": "BadPassword1"}).status_code == 401
+            assert c.post("/login", data={"username": "admin", "password": "PostureCare9"}).status_code == 429
 
-        wa._AUTH_FAILS.clear()
-        eng.hardware.close()
+            sec_logs = eng.db.get_security_logs(25)
+            ev_types = {e["event_type"] for e in sec_logs["events"]}
+            assert {"CSRF_BLOCKED", "LOGIN_FAIL", "ACCOUNT_LOCKOUT", "PASSWORD_CHANGED", "LOGOUT"}.issubset(ev_types)
+
+            wa._AUTH_FAILS.clear()
+            eng.hardware.close()
+        finally:
+            wa.ENV_PATH = orig_env_path
+            wa.TB_CLIENT = orig_tb
     print("[PASS] Test 10-13: Session Login, Force Password Change, Pause/Resume, Read-Only 24h History, Logout & Lockout 429 verified")
 
 
@@ -396,13 +405,15 @@ def test_thingsboard_cloud_privacy_and_rpc() -> None:
 
     rpc_calls = []
     sample_status = {
-        "state": "GOOD",
-        "label": "TUP",
-        "p_bad": 0.05,
-        "smooth_p_bad": 0.04,
+        "fsm": {
+            "state": "GOOD",
+            "predicted_label": "TUP",
+            "smooth_p_bad": 0.04,
+            "bad_elapsed_sec": 0.0,
+            "total_alarms": 2,
+        },
+        "probs": {"TUP": 0.95, "TLF": 0.05},
         "angles": {"torso_pitch_deg": 2.1, "torso_roll_deg": -1.2, "approx_cva_deg": 88.0, "shoulder_slope_deg": 1.5},
-        "bad_elapsed_sec": 0.0,
-        "total_alarms": 2,
         "fps": 12.0,
         "monitoring_active": True,
         "good_pct_1h": 81.2,

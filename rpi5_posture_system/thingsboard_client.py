@@ -163,23 +163,38 @@ class ThingsBoardClient:
         """Extract strictly anonymized numeric telemetry and device attributes."""
         st = self._telemetry_provider() or {}
         ang = st.get("angles") or {}
+        fsm = st.get("fsm") or {}
+        probs = st.get("probs") or {}
+
+        cur_state = str(fsm.get("state") or st.get("state") or "AWAY")
+        cur_label = str(fsm.get("predicted_label") or st.get("label") or "AWAY")
+        smooth_p_bad = float(fsm.get("smooth_p_bad", st.get("smooth_p_bad", 0.0)))
+        if "p_bad" in st:
+            raw_p_bad = float(st["p_bad"])
+        elif probs and "TUP" in probs:
+            raw_p_bad = max(0.0, min(1.0, 1.0 - float(probs["TUP"])))
+        else:
+            raw_p_bad = smooth_p_bad
+
         telemetry = {
-            "state": str(st.get("state", "AWAY")),
-            "label": str(st.get("label", "AWAY")),
-            "p_bad": round(float(st.get("p_bad", 0.0)), 3),
-            "smooth_p_bad": round(float(st.get("smooth_p_bad", 0.0)), 3),
+            "state": cur_state,
+            "label": cur_label,
+            "p_bad": round(raw_p_bad, 3),
+            "smooth_p_bad": round(smooth_p_bad, 3),
             "torso_pitch": round(float(ang.get("torso_pitch_deg", 0.0)), 1),
             "torso_roll": round(float(ang.get("torso_roll_deg", 0.0)), 1),
             "cva_deg": round(float(ang.get("approx_cva_deg", 90.0)), 1),
             "shoulder_slope": round(float(ang.get("shoulder_slope_deg", 0.0)), 1),
-            "bad_elapsed_sec": round(float(st.get("bad_elapsed_sec", 0.0)), 1),
-            "total_alarms": int(st.get("total_alarms", 0)),
+            "bad_elapsed_sec": round(float(fsm.get("bad_elapsed_sec", st.get("bad_elapsed_sec", 0.0))), 1),
+            "total_alarms": int(fsm.get("total_alarms", st.get("total_alarms", 0))),
             "fps": round(float(st.get("fps", 0.0)), 1),
             "monitoring_active": 1 if st.get("monitoring_active", True) else 0,
             "good_pct_1h": round(float(st.get("good_pct_1h", 100.0)), 1),
             "alarms_1h": int(st.get("alarms_1h", 0)),
         }
         cpu_temp = _read_cpu_temp_c()
+        if cpu_temp is None and isinstance(st.get("system"), dict) and st["system"].get("cpu_temp_c") is not None:
+            cpu_temp = round(float(st["system"]["cpu_temp_c"]), 1)
         if cpu_temp is not None:
             telemetry["cpu_temp_c"] = cpu_temp
 

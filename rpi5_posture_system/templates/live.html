@@ -12,24 +12,27 @@
     <button type="button" class="btn btn-good btn-lg" onclick="toggleMonitoringGlobal(true)">Bật giám sát</button>
   </div>
 
-  <div id="liveStatusFloat" class="float-status-pill">
+  <div id="liveStatusFloat" class="side-status-stack">
     <span id="stateBadge" class="badge badge-away">Đang kết nối</span>
     <strong id="labelVi">Đang khởi động</strong>
-    <span id="badTimer" style="color:var(--muted);">0.0 giây</span>
-    <span id="fpsChip" style="color:var(--muted);">-- FPS</span>
+    <div class="side-status-meta">
+      <span id="badTimer">0.0 giây</span>
+      <span id="fpsChip">-- FPS</span>
+    </div>
   </div>
 
-  <div id="liveToolsFloat" class="float-tools-pill">
-    <button id="drawerToggleBtn" type="button" class="btn-pill" onclick="toggleDrawer()">Thông số</button>
-    <button type="button" class="btn-pill" onclick="openCalModal()">Hiệu chỉnh</button>
-    <button type="button" class="btn-pill" onclick="openCfgModal()">Cấu hình</button>
-    <button id="liveToggleBtn" type="button" class="btn-pill pill-warn" onclick="toggleMonitoringGlobal()">Tạm dừng</button>
-  </div>
+  <button id="drawerToggleBtn" type="button" class="side-drawer-trigger" onclick="toggleDrawer()">Bảng điều khiển</button>
 
   <aside id="telemetryDrawer" class="telemetry-drawer">
     <div class="drawer-head">
-      <h3>Thông số</h3>
-      <button type="button" class="btn btn-sm" onclick="toggleDrawer(false)">Đóng</button>
+      <h3>Bảng điều khiển</h3>
+      <button type="button" class="btn btn-sm" onclick="toggleDrawer(false)">Ẩn</button>
+    </div>
+
+    <div class="grid-3" style="gap:6px;flex:0 0 auto;">
+      <button type="button" class="btn btn-sm" onclick="openCalModal()">Hiệu chỉnh</button>
+      <button type="button" class="btn btn-sm" onclick="openCfgModal()">Cấu hình</button>
+      <button id="liveToggleBtn" type="button" class="btn btn-sm btn-warn-soft" onclick="toggleMonitoringGlobal()">Tạm dừng</button>
     </div>
 
     <div class="drawer-block">
@@ -234,11 +237,11 @@
     if (active) {
       if (!img.getAttribute("src")) img.setAttribute("src", "/video_feed");
       btn.textContent = "Tạm dừng";
-      btn.className = "btn-pill pill-warn";
+      btn.className = "btn btn-sm btn-warn-soft";
     } else {
       img.removeAttribute("src");
-      btn.textContent = "Bật giám sát";
-      btn.className = "btn-pill pill-good";
+      btn.textContent = "Bật lại";
+      btn.className = "btn btn-sm btn-good";
     }
   }
   window.onMonitoringChanged = updatePausedUI;
@@ -294,7 +297,10 @@
 
       const pb = document.getElementById("probBars");
       const probs = d.probs || {};
-      const keys = Object.keys(probs);
+      const order = ["TUP", "TLF", "TLL", "TLR"];
+      const keys = order.filter((k) => k in probs).concat(
+        Object.keys(probs).filter((k) => k !== "TLB" && !order.includes(k))
+      );
       if (!d.monitoring_active || keys.length === 0) {
         pb.innerHTML = `<div style="font-size:12.5px;color:var(--muted);">${d.monitoring_active ? "Chờ phát hiện người" : "AI đang tạm dừng"}</div>`;
       } else {

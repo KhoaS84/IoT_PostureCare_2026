@@ -122,7 +122,10 @@
       const bk = document.getElementById("homeBackendText");
       const fps = document.getElementById("homeFpsText");
       const sb = document.getElementById("homeSecBadge");
-      if (bk) bk.textContent = d.camera_backend || "Raspberry Pi 5";
+      if (bk) {
+        const rawBk = String(d.camera_backend || "Raspberry Pi 5");
+        bk.textContent = rawBk.indexOf("Picamera2") >= 0 ? "Picamera2 CSI" : rawBk.split("\x28")[0].trim();
+      }
       if (fps) fps.textContent = (d.fps || 0) + " FPS";
       if (sb) {
         const hasWarn = (d.sec_alerts_1h || 0) > 0;

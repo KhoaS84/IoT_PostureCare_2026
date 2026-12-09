@@ -21,7 +21,6 @@ from run_direction2_roboflow import extract_3kpt_features, train_torch_binary
 
 FEAT_COLS = ["spine_deg", "torso_inc_deg", "neck_inc_deg", "head_offset", "sh_offset", "neck_torso_ratio"]
 
-
 def main() -> None:
     kpt_zip = require_path(DATASETS_DIR / "sitting posture.v3i.yolov8.zip", hint="Roboflow 3-keypoint dataset")
     df = extract_3kpt_features(kpt_zip)
@@ -36,7 +35,6 @@ def main() -> None:
         te_logits = model(torch.tensor(scaler.transform(X[te_mask]).astype(np.float32)))
         te_acc = float((te_logits.argmax(dim=1).numpy() == y[te_mask]).mean() * 100.0)
 
-    # Retrain on full 655 Roboflow samples for production RPi 5 deployment
     full_model, full_scaler = train_torch_binary("KAN", X, y, epochs=60, seed=42)
 
     out_path = RPI_DIR / "models" / "sideview_kan_np.npz"
@@ -64,7 +62,6 @@ def main() -> None:
     max_diff = float(np.max(np.abs(pt_probs - np_probs)))
     print(f"Exported {out_path.name} ({out_path.stat().st_size} bytes) | Official Test Acc: {te_acc:.2f}% | Max PyTorch-NumPy diff: {max_diff:.2e}")
     assert max_diff < 1e-5
-
 
 if __name__ == "__main__":
     main()

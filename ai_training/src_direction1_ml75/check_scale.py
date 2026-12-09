@@ -16,7 +16,6 @@ from posture_core import BASE_DIR, LANDMARK_NAMES, frame_quality, landmarks_to_f
 
 SECONDS = 15
 
-
 def collect():
     cap = cv2.VideoCapture(0)
     opts = mp.tasks.vision.PoseLandmarkerOptions(
@@ -46,7 +45,6 @@ def collect():
     cv2.destroyAllWindows()
     return np.array(X), float(np.median(hips)) if hips else 0.0
 
-
 def report(X, ref_tup, mean=None, std=None, hip_vis=None):
     live, ref = scale_metrics(X), scale_metrics(ref_tup.reshape(-1))
     print("\n== Kich thuoc co the (met): live / train-TUP / ti le ==")
@@ -61,7 +59,6 @@ def report(X, ref_tup, mean=None, std=None, hip_vis=None):
             print(f"  {names[i]:22s} z = {z[i]:+.2f}")
     if hip_vis is not None:
         print(f"\nDo tin cay trung vi cua hong: {hip_vis:.2f}  (thap = hong bi dem/ban che, la phong doan)")
-
 
 if __name__ == "__main__":
     ref = np.array(json.load(open(BASE_DIR / "class_means.json"))["TUP"])

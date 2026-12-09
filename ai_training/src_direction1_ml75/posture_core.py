@@ -28,12 +28,11 @@ LANDMARK_NAMES = [
     "left_pinky", "right_pinky", "left_index", "right_index",
     "left_thumb", "right_thumb", "left_hip", "right_hip",
 ]
-N_LANDMARKS = len(LANDMARK_NAMES)                 # 25
-KEY_UPPER = (0, 7, 8, 11, 12)                     # mũi, 2 tai, 2 vai: bắt buộc nhìn thấy
+N_LANDMARKS = len(LANDMARK_NAMES)
+KEY_UPPER = (0, 7, 8, 11, 12)
 HIPS = (23, 24)
 GOOD_LABEL = "TUP"
 
-# Tiếng Việt KHÔNG DẤU (cv2.putText không vẽ được chữ có dấu)
 LABEL_VI = {
     "TUP": "Ngoi thang",
     "TLB": "Ngua ra sau",
@@ -48,13 +47,8 @@ ADVICE_VI = {
     "TLR": "Ban dang nghieng nguoi sang phai. Hay ngoi thang nguoi.",
 }
 
-
-# ----------------------------------------------------------------------------
-# 1. Landmark -> vector đặc trưng
-# ----------------------------------------------------------------------------
 def _opt(v, default):
     return default if v is None else float(v)
-
 
 def landmarks_to_features(world_landmarks, image_landmarks=None):
     """
@@ -69,15 +63,10 @@ def landmarks_to_features(world_landmarks, image_landmarks=None):
                         _opt(getattr(p, "presence", None), 1.0)) for p in src])
     return x, vis
 
-
 def frame_quality(vis):
     """(độ tin cậy trung bình đầu+vai, độ tin cậy trung bình hông)."""
     return float(np.mean(vis[list(KEY_UPPER)])), float(np.mean(vis[list(HIPS)]))
 
-
-# ----------------------------------------------------------------------------
-# 2. Bộ phân loại (nạp 3 bundle joblib từ notebook)
-# ----------------------------------------------------------------------------
 class _NativeXGB:
     """Bọc mô hình XGBoost lưu bằng save_model() (xgboost_model.json) - ít phụ thuộc phiên bản hơn pickle."""
     named_steps = {}
@@ -93,11 +82,10 @@ class _NativeXGB:
     def predict(self, X):
         return np.argmax(self.predict_proba(X), axis=1)
 
-
 class PostureClassifier:
     FILES = {"xgboost": "xgboost.joblib", "random_forest": "random_forest.joblib", "svm": "svm.joblib"}
     MODES = ("xgboost", "random_forest", "svm", "vote")
-    NATIVE_XGB = "xgboost_model.json"      # tùy chọn: xem hướng dẫn xuất mô hình trong câu trả lời
+    NATIVE_XGB = "xgboost_model.json"
 
     def __init__(self, mode="xgboost", weight_dir=WEIGHT_DIR):
         if mode not in self.MODES:
@@ -115,7 +103,7 @@ class PostureClassifier:
         self.bundles, self.load_errors = {}, {}
         for n in wanted:
             self._try_load(n)
-        if not self.bundles:                         # mô hình được chọn nạp lỗi -> thử mô hình khác
+        if not self.bundles:
             for n in ("random_forest", "svm", "xgboost"):
                 if n not in wanted and self._try_load(n):
                     break
@@ -135,7 +123,7 @@ class PostureClassifier:
         try:
             self.bundles[name] = self._load(name)
             return True
-        except Exception as e:                       # XGBoostError, thiếu thư viện, sai phiên bản...
+        except Exception as e:
             self.load_errors[name] = f"{type(e).__name__}: {str(e)[:200]}"
             return False
 
@@ -159,7 +147,7 @@ class PostureClassifier:
         bundle = joblib.load(path)
         if list(bundle["feature_names"]) != self.feature_names:
             raise RuntimeError(f"{path.name}: feature_names không khớp metadata.json")
-        for step in bundle["pipeline"].named_steps.values():   # dự đoán 1 mẫu/frame: không cần song song
+        for step in bundle["pipeline"].named_steps.values():
             if hasattr(step, "n_jobs"):
                 step.n_jobs = 1
         return bundle
@@ -169,7 +157,7 @@ class PostureClassifier:
         pipe = b["pipeline"]
         label = str(b["label_encoder"].inverse_transform([int(pipe.predict(X)[0])])[0])
         conf = None
-        if name != "svm":                                       # SVC huấn luyện không có probability
+        if name != "svm":
             try:
                 conf = float(np.max(pipe.predict_proba(X)))
             except Exception:
@@ -184,14 +172,10 @@ class PostureClassifier:
             return {"label": label, "conf": conf, "votes": {self.mode: label}}
         votes = {n: self._predict_one(n, X)[0] for n in self.bundles}
         top, cnt = Counter(votes.values()).most_common(1)[0]
-        if cnt < 2:                                             # không ai đồng ý -> tin XGBoost (nếu có)
+        if cnt < 2:
             top, cnt = votes.get("xgboost", next(iter(votes.values()))), 1
         return {"label": top, "conf": cnt / len(votes), "votes": votes}
 
-
-# ----------------------------------------------------------------------------
-# 2b. Kiểm tra thang đo (so với dữ liệu huấn luyện)
-# ----------------------------------------------------------------------------
 def scale_metrics(x75):
     """Các kích thước cơ thể (mét) từ world landmarks; trung vị theo các frame nếu x75 có nhiều hàng."""
     P = np.atleast_2d(np.asarray(x75, dtype=float)).reshape(-1, N_LANDMARKS, 3)
@@ -202,31 +186,25 @@ def scale_metrics(x75):
            "torso_length": d(sh_mid, hip_mid), "neck_length": d(ear_mid, sh_mid)}
     return {k: float(np.median(v)) for k, v in out.items()}
 
-
-# ----------------------------------------------------------------------------
-# 3. State machine cảnh báo
-# ----------------------------------------------------------------------------
 class State(str, Enum):
-    NORMAL = "NORMAL"      # bình thường
-    WARNING = "WARNING"    # đã phát hiện tư thế sai ổn định, đang đếm giờ (chưa hiện nhắc nhở)
-    ALERT = "ALERT"        # hiện nhắc nhở (level 1) / cảnh báo mạnh + âm thanh (level 2)
-
+    NORMAL = "NORMAL"
+    WARNING = "WARNING"
+    ALERT = "ALERT"
 
 @dataclass
 class AlertConfig:
     """Các mốc chỉ là tham số khởi đầu để thử nghiệm, KHÔNG phải ngưỡng y khoa."""
-    window_s: float = 3.0          # cửa sổ xét "tư thế sai ổn định"
-    bad_ratio: float = 0.8         # >= 80% thời gian trong cửa sổ là tư thế khác TUP
-    good_ratio: float = 0.8        # >= 80% thời gian là TUP thì coi là "đã quay lại bình thường"
-    min_valid_frac: float = 0.5    # cửa sổ phải có >= 50% thời gian dữ liệu hợp lệ mới kết luận
-    mild_after_s: float = 10.0     # sai liên tục ngần này giây -> nhắc nhở (ALERT, level 1)
-    strong_after_s: float = 20.0   # ... -> cảnh báo mạnh + âm thanh (level 2)
-    reset_good_s: float = 3.0      # đang đếm (WARNING): TUP ổn định ngần này giây -> hủy, đếm lại từ đầu
-    recover_s: float = 5.0         # đang ALERT: TUP ổn định ngần này giây -> tắt cảnh báo
-    lost_s: float = 5.0            # mất người/không đủ tin cậy ngần này giây -> về NORMAL
-    sound_repeat_s: float = 30.0   # lặp âm thanh khi vẫn ở level 2
-    max_dt: float = 0.5            # mỗi mẫu đại diện tối đa 0,5 s (chống kéo dài khi lag)
-
+    window_s: float = 3.0
+    bad_ratio: float = 0.8
+    good_ratio: float = 0.8
+    min_valid_frac: float = 0.5
+    mild_after_s: float = 10.0
+    strong_after_s: float = 20.0
+    reset_good_s: float = 3.0
+    recover_s: float = 5.0
+    lost_s: float = 5.0
+    sound_repeat_s: float = 30.0
+    max_dt: float = 0.5
 
 class AlertStateMachine:
     """
@@ -238,12 +216,11 @@ class AlertStateMachine:
     def __init__(self, cfg: AlertConfig | None = None, good_label=GOOD_LABEL):
         self.cfg, self.good = cfg or AlertConfig(), good_label
         self.keep_s = max(self.cfg.window_s, self.cfg.reset_good_s, self.cfg.recover_s) + 1.0
-        self.buf = deque()                 # (t, trọng số giây, nhãn | None)
+        self.buf = deque()
         self.state, self.episode_start = State.NORMAL, None
         self.episode_counts, self.last_sound, self.last_valid_t = Counter(), None, None
-        self.level = 0                     # 0: chưa nhắc, 1: nhắc nhở, 2: cảnh báo mạnh (chỉ tăng trong một đợt)
+        self.level = 0
 
-    # -- tiện ích -------------------------------------------------------------
     def _stats(self, t, span):
         good = bad = 0.0
         counts = Counter()
@@ -261,7 +238,6 @@ class AlertStateMachine:
         self.state, self.episode_start, self.last_sound = State.NORMAL, None, None
         self.episode_counts, self.level = Counter(), 0
 
-    # -- cập nhật -------------------------------------------------------------
     def update(self, t, label):
         c = self.cfg
         w = 0.0 if not self.buf else min(t - self.buf[-1][0], c.max_dt)
@@ -281,7 +257,7 @@ class AlertStateMachine:
             self._reset()
         elif self.state is State.NORMAL:
             if enough and bad_ratio >= c.bad_ratio:
-                self.state, self.episode_start = State.WARNING, t - c.window_s   # tính từ lúc bắt đầu nghiêng
+                self.state, self.episode_start = State.WARNING, t - c.window_s
         else:
             if label is not None and label != self.good:
                 self.episode_counts[label] += w
@@ -289,10 +265,8 @@ class AlertStateMachine:
             g2, b2, _ = self._stats(t, span)
             v2 = g2 + b2
             if v2 >= c.min_valid_frac * span and g2 / v2 >= c.good_ratio:
-                self._reset()                                           # đã trở lại TUP ổn định
+                self._reset()
             else:
-                # Chỉ leo thang khi tư thế VẪN đang sai ổn định, để khoảng chờ hồi phục
-                # (vài giây sau khi đã ngồi thẳng lại) không bị tính vào thời gian sai.
                 still_bad = enough and bad_ratio >= c.bad_ratio
                 elapsed_now = t - self.episode_start
                 if self.state is State.WARNING and still_bad and elapsed_now >= c.mild_after_s:

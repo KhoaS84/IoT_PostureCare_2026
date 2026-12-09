@@ -10,7 +10,6 @@ import time
 import wave
 from pathlib import Path
 
-
 def ensure_alarm_wav(wav_path: Path) -> Path:
     if wav_path.exists() and wav_path.stat().st_size > 1000:
         return wav_path
@@ -32,7 +31,6 @@ def ensure_alarm_wav(wav_path: Path) -> Path:
         wf.setframerate(sr)
         wf.writeframes(b"".join(samples))
     return wav_path
-
 
 class HardwareAlarmManager:
     def __init__(

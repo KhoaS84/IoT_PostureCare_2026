@@ -5,7 +5,6 @@ import json
 from pathlib import Path
 import numpy as np
 
-
 def compute_sha256(path: str | Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -13,13 +12,11 @@ def compute_sha256(path: str | Path) -> str:
             h.update(chunk)
     return h.hexdigest()
 
-
 def _manifest_key(model_path: Path, manifest_dir: Path) -> str:
     try:
         return model_path.resolve().relative_to(manifest_dir.resolve()).as_posix()
     except ValueError:
         return model_path.name
-
 
 def verify_model_sha256(model_path: str | Path, manifest_path: str | Path | None = None) -> tuple[bool, str]:
     p = Path(model_path).resolve()
@@ -38,7 +35,6 @@ def verify_model_sha256(model_path: str | Path, manifest_path: str | Path | None
         raise ValueError(f"SHA-256 integrity mismatch for {rel_key}: expected {expected[:12]}..., got {actual[:12]}...")
     return True, actual
 
-
 def refresh_model_manifest(models_dir: str | Path) -> dict[str, str]:
     d = Path(models_dir).resolve()
     manifest_file = d / "model_hashes.json"
@@ -56,16 +52,13 @@ def refresh_model_manifest(models_dir: str | Path) -> dict[str, str]:
     manifest_file.write_text(json.dumps(existing, indent=2, sort_keys=True), encoding="utf-8")
     return existing
 
-
 def _silu(x: np.ndarray) -> np.ndarray:
     return x / (1.0 + np.exp(-np.clip(x, -30.0, 30.0)))
-
 
 def _softmax(logits: np.ndarray) -> np.ndarray:
     z = logits - np.max(logits, axis=-1, keepdims=True)
     e = np.exp(z)
     return e / np.sum(e, axis=-1, keepdims=True)
-
 
 def _b_splines_np(x: np.ndarray, grid: np.ndarray, order: int) -> np.ndarray:
     x_exp = x[:, :, None]
@@ -77,7 +70,6 @@ def _b_splines_np(x: np.ndarray, grid: np.ndarray, order: int) -> np.ndarray:
         t2 = ((grid[None, :, k + 1 :] - x_exp) / d2) * bases[:, :, 1:]
         bases = t1 + t2
     return bases
-
 
 class PureNumpyPostureClassifier:
     def __init__(self, npz_path: str | Path, verify_hash: bool = True) -> None:

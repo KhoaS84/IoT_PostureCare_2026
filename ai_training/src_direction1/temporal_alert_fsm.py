@@ -13,20 +13,19 @@ from collections import deque
 from dataclasses import dataclass, asdict
 import time
 
-
 @dataclass
 class AlertConfig:
-    mode: str = "DEMO"                  # "DEMO" or "WORK"
-    smooth_window: int = 5              # Majority/EMA smoothing frames
-    enter_bad_prob: float = 0.70        # Enter BAD when P(bad) >= 0.70
-    exit_bad_prob: float = 0.35         # Exit BAD when P(bad) <= 0.35 (P(good) >= 0.65)
-    grace_sec: float = 3.0              # Ignore transient movements < 3s
-    warning_sec: float = 5.0            # Soft visual / Yellow LED cue
-    alarm_sec: float = 10.0             # Trigger Speaker / Buzzer + Red LED
-    reset_good_sec: float = 2.0         # Continuous GOOD required to clear alarm
-    cooldown_sec: float = 10.0          # Repeat reminder interval if still bad
-    away_timeout_sec: float = 3.0       # Pause timers if user leaves desk
-    sedentary_break_sec: float = 2700.0 # 45 min continuous sitting reminder
+    mode: str = "DEMO"
+    smooth_window: int = 5
+    enter_bad_prob: float = 0.70
+    exit_bad_prob: float = 0.35
+    grace_sec: float = 3.0
+    warning_sec: float = 5.0
+    alarm_sec: float = 10.0
+    reset_good_sec: float = 2.0
+    cooldown_sec: float = 10.0
+    away_timeout_sec: float = 3.0
+    sedentary_break_sec: float = 2700.0
 
     @classmethod
     def demo_preset(cls) -> "AlertConfig":
@@ -54,14 +53,13 @@ class AlertConfig:
             sedentary_break_sec=2700.0,
         )
 
-
 class PostureAlertFSM:
     """Deterministic temporal state machine driving Speaker/Buzzer + LED + Dashboard."""
 
     def __init__(self, config: AlertConfig | None = None) -> None:
         self.cfg = config or AlertConfig.demo_preset()
         self.prob_hist: deque[float] = deque(maxlen=self.cfg.smooth_window)
-        self.state: str = "AWAY"        # AWAY, GOOD, GRACE, WARNING, ALARM
+        self.state: str = "AWAY"
         self.in_bad_zone: bool = False
         self.bad_start_ts: float | None = None
         self.good_recovery_ts: float | None = None
@@ -113,7 +111,6 @@ class PostureAlertFSM:
         self.prob_hist.append(float(p_bad))
         smooth_p_bad = sum(self.prob_hist) / len(self.prob_hist)
 
-        # Dual-threshold hysteresis on posture probability
         if not self.in_bad_zone:
             if smooth_p_bad >= self.cfg.enter_bad_prob:
                 self.in_bad_zone = True
@@ -124,7 +121,6 @@ class PostureAlertFSM:
                 if self.good_recovery_ts is None:
                     self.good_recovery_ts = t
                 elif (t - self.good_recovery_ts) >= self.cfg.reset_good_sec:
-                    # Confirmed sustained good posture -> reset alarm
                     self.in_bad_zone = False
                     self.bad_start_ts = None
                     self.good_recovery_ts = None

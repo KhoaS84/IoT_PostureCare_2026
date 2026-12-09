@@ -59,7 +59,6 @@ sns.set_theme(style="whitegrid", palette="deep")
 plt.rcParams["figure.dpi"] = 300
 plt.rcParams["axes.unicode_minus"] = False
 
-
 def audit_all_roboflow_zips() -> list[dict]:
     rows = []
     for zp in sorted(DATASETS_DIR.glob("*.zip")):
@@ -102,7 +101,6 @@ def audit_all_roboflow_zips() -> list[dict]:
             })
     return rows
 
-
 def extract_3kpt_features(zp_path: Path) -> pd.DataFrame:
     """Parse YOLO-Pose 3-keypoint annotations: cls cx cy bw bh x0 y0 v0 x1 y1 v1 x2 y2 v2."""
     records = []
@@ -117,18 +115,16 @@ def extract_3kpt_features(zp_path: Path) -> pd.DataFrame:
             parts = content.splitlines()[0].split()
             if len(parts) < 14:
                 continue
-            cls_id = int(float(parts[0]))  # 0=Bad, 1=Good
+            cls_id = int(float(parts[0]))
             pts = np.array([
                 [float(parts[5]), float(parts[6])],
                 [float(parts[8]), float(parts[9])],
                 [float(parts[11]), float(parts[12])],
             ], dtype=np.float32)
 
-            # Sort keypoints strictly by vertical Y (smallest Y = top Head/Ear, middle = Shoulder, largest Y = bottom Hip)
             order = np.argsort(pts[:, 1])
             p_head, p_sh, p_hip = pts[order[0]], pts[order[1]], pts[order[2]]
 
-            # ALIGN vectors: H = Hip -> Shoulder, E = Shoulder -> Head/Ear
             v_h = p_sh - p_hip
             v_e = p_head - p_sh
             nh = float(np.linalg.norm(v_h)) + 1e-6
@@ -147,7 +143,7 @@ def extract_3kpt_features(zp_path: Path) -> pd.DataFrame:
 
             records.append({
                 "split": split,
-                "label_good": cls_id,  # 1=Good, 0=Bad
+                "label_good": cls_id,
                 "spine_deg": spine_deg,
                 "torso_inc_deg": torso_inc,
                 "neck_inc_deg": neck_inc,
@@ -156,7 +152,6 @@ def extract_3kpt_features(zp_path: Path) -> pd.DataFrame:
                 "neck_torso_ratio": neck_torso_ratio,
             })
     return pd.DataFrame(records)
-
 
 def train_torch_binary(model_type: str, X_tr: np.ndarray, y_tr: np.ndarray, epochs: int = 40, seed: int = 42):
     torch.manual_seed(seed)
@@ -182,7 +177,6 @@ def train_torch_binary(model_type: str, X_tr: np.ndarray, y_tr: np.ndarray, epoc
         opt.step()
     m.eval()
     return m, sc
-
 
 def main() -> None:
     audit_rows = audit_all_roboflow_zips()
@@ -223,7 +217,6 @@ def main() -> None:
             Xva, yva = X_all[va_idx], y_all[va_idx]
 
             if name == "ALIGN Angle-Rule (3-Keypoint)":
-                # Optimal 1D threshold on training fold (spine_deg >= t_s and neck_inc <= t_n)
                 best_t, best_a = (155.0, 28.0), -1.0
                 for ts in np.linspace(140, 170, 16):
                     for tn in np.linspace(18, 40, 12):
@@ -278,7 +271,6 @@ def main() -> None:
             cv_f1s.append(f1_score(yva, yp) * 100.0)
             cv_aucs.append(roc_auc_score(yva, prob))
 
-        # Also evaluate on official Roboflow test split
         Xtr, ytr = X_all[tr_mask], y_all[tr_mask]
         Xte, yte = X_all[te_mask], y_all[te_mask]
         if name == "ALIGN Angle-Rule (3-Keypoint)":
@@ -313,7 +305,6 @@ def main() -> None:
     print("\n=== DIRECTION 2 (SIDE-VIEW 3-KEYPOINT) BENCHMARK ===")
     print(bench_df.to_string(index=False))
 
-    # Fig 1: Side-view 3-Keypoint Angle Distributions (Good vs Bad)
     kpt_df["Status"] = kpt_df["label_good"].map({1: "Good (Thẳng lưng)", 0: "Bad (Cong/Cúi)"})
     fig, axes = plt.subplots(1, 2, figsize=(11.5, 4.5))
     sns.boxplot(data=kpt_df, x="Status", y="spine_deg", hue="Status", legend=False, ax=axes[0], palette=["#ef4444", "#22c55e"])
@@ -331,7 +322,6 @@ def main() -> None:
     fig.savefig(OUT_DIR / "fig1_dir2_3kpt_angles.png", dpi=300)
     plt.close(fig)
 
-    # Fig 2: Direction 2 Model Comparison
     fig, ax = plt.subplots(figsize=(9.5, 4.6))
     b_sort = bench_df.sort_values("CV5_Acc(%)", ascending=True)
     cols = ["#dc2626" if "KAN" in m else ("#2563eb" if "MLP" in m else "#64748b") for m in b_sort["Model"]]
@@ -351,7 +341,6 @@ def main() -> None:
             "kpt3_benchmark": bench_rows,
         }, f, ensure_ascii=False, indent=2)
     print("\nSaved Direction 2 outputs to:", OUT_DIR)
-
 
 if __name__ == "__main__":
     main()

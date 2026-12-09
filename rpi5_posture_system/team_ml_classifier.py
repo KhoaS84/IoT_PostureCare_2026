@@ -46,11 +46,10 @@ LANDMARK_NAMES_25 = [
     "left_hip",
     "right_hip",
 ]
-N_LANDMARKS_25 = len(LANDMARK_NAMES_25)  # 25 -> 75 features
+N_LANDMARKS_25 = len(LANDMARK_NAMES_25)
 KEY_UPPER_25 = (0, 7, 8, 11, 12)
 HIPS_25 = (23, 24)
 
-# 11 visible upper-body + arm joints & bone connections (matches team main.py)
 DRAW_IDS_11 = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24]
 BONES_11 = [
     (0, 7),
@@ -65,10 +64,8 @@ BONES_11 = [
     (14, 16),
 ]
 
-
 def _opt_float(v, default: float) -> float:
     return default if v is None else float(v)
-
 
 def extract_25_landmarks(world_landmarks, image_landmarks=None) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """Extract 25 upper-body world landmarks (25, 3), flattened (75,), and visibility (25,)."""
@@ -85,7 +82,6 @@ def extract_25_landmarks(world_landmarks, image_landmarks=None) -> tuple[np.ndar
     )
     return pts25, x75, vis
 
-
 def _patch_sklearn_compat(pipe) -> None:
     """Ensure scikit-learn 1.6.x pipelines run cleanly on 1.7-1.9+ and single-thread on RPi 5."""
     steps = getattr(pipe, "named_steps", {}) or {}
@@ -95,13 +91,11 @@ def _patch_sklearn_compat(pipe) -> None:
         if hasattr(step, "n_jobs"):
             step.n_jobs = 1
 
-
 def _softmax_1d(scores: np.ndarray) -> np.ndarray:
     s = np.asarray(scores, dtype=np.float64).reshape(-1)
     s = s - np.max(s)
     e = np.exp(s)
     return (e / (np.sum(e) + 1e-12)).astype(np.float32)
-
 
 class TeamML75Classifier:
     """Lazy-loading manager for the team's 75-feature (25-landmark) multi-view weights."""

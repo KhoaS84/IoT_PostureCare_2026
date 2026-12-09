@@ -10,7 +10,6 @@ sys.path.insert(0, str(BASE_DIR))
 
 from hardware_alarm import HardwareAlarmManager
 
-
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--buzzer-pin", type=int, default=17)
@@ -46,7 +45,6 @@ def main() -> None:
         print("Hardware I/O test completed.")
     finally:
         hw.close()
-
 
 if __name__ == "__main__":
     main()

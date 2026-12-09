@@ -39,7 +39,6 @@ from thingsboard_client import ThingsBoardClient
 
 ENV_PATH = BASE_DIR / ".env"
 
-
 def _load_dotenv(path: Path) -> None:
     if not path.exists():
         return
@@ -49,7 +48,6 @@ def _load_dotenv(path: Path) -> None:
             continue
         k, v = s.split("=", 1)
         os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
-
 
 def _save_env_vars(updates: dict[str, str]) -> None:
     existing: dict[str, str] = {}
@@ -64,7 +62,6 @@ def _save_env_vars(updates: dict[str, str]) -> None:
     ENV_PATH.write_text("\n".join(lines) + "\n", encoding="utf-8")
     if os.name != "nt":
         os.chmod(ENV_PATH, 0o600)
-
 
 _load_dotenv(ENV_PATH)
 
@@ -97,10 +94,8 @@ DEFAULT_ADMIN_PASS = os.environ.get("POSTURE_INIT_PASS", "Posture123")
 SECURITY_LOGGING = os.environ.get("POSTURE_SECURITY_LOG", "1") != "0"
 _AUTH_FAILS: dict[str, list[float]] = defaultdict(list)
 
-
 def _client_ip() -> str:
     return request.remote_addr or "unknown"
-
 
 def _log_sec(event_type: str, detail: str, severity: str = "WARN") -> None:
     if SECURITY_LOGGING and ENGINE is not None:
@@ -108,7 +103,6 @@ def _log_sec(event_type: str, detail: str, severity: str = "WARN") -> None:
             ENGINE.db.log_security_event(event_type, _client_ip(), detail, severity=severity)
         except Exception:
             pass
-
 
 def _is_strong_password(pw: str) -> bool:
     return (
@@ -118,13 +112,11 @@ def _is_strong_password(pw: str) -> bool:
         and bool(re.search(r"[0-9]", pw))
     )
 
-
 def _is_rate_limited(ip: str) -> bool:
     now = time.monotonic()
     recent = [t for t in _AUTH_FAILS[ip] if now - t < 60.0]
     _AUTH_FAILS[ip] = recent
     return len(recent) >= 8
-
 
 def _safe_next_url(candidate: str | None) -> str:
     if not candidate:
@@ -133,7 +125,6 @@ def _safe_next_url(candidate: str | None) -> str:
     if s.startswith("/") and not s.startswith("//") and "\\" not in s:
         return s
     return url_for("home_page")
-
 
 def _ensure_default_user() -> None:
     if ENGINE is None:
@@ -145,14 +136,12 @@ def _ensure_default_user() -> None:
         must_change=True,
     )
 
-
 def _start_user_session(user: dict) -> None:
     session.clear()
     session.permanent = True
     session["user"] = user["username"]
     session["pw_ver"] = user["updated_at"]
     session["csrf_token"] = secrets.token_hex(24)
-
 
 def _get_session_csrf() -> str:
     tok = session.get("csrf_token")
@@ -161,17 +150,14 @@ def _get_session_csrf() -> str:
         session["csrf_token"] = tok
     return str(tok)
 
-
 def _is_api_or_media_request() -> bool:
     return request.path.startswith("/api/") or request.path == "/video_feed"
-
 
 def _resolve_authenticated_user() -> tuple[dict | None, str | None]:
     """Authenticate via signed session cookie OR HTTP Basic Auth (checked against hashed users DB)."""
     assert ENGINE is not None
     _ensure_default_user()
 
-    # 1. Signed browser session cookie
     uname = session.get("user")
     if uname:
         user = ENGINE.db.get_user(str(uname))
@@ -179,7 +165,6 @@ def _resolve_authenticated_user() -> tuple[dict | None, str | None]:
             return user, "session"
         session.clear()
 
-    # 2. HTTP Basic Auth fallback for CLI/API clients (checked against hashed users table)
     auth = request.authorization
     if auth and auth.username and auth.password:
         ip = _client_ip()
@@ -194,7 +179,6 @@ def _resolve_authenticated_user() -> tuple[dict | None, str | None]:
         return None, "bad_basic"
 
     return None, None
-
 
 def require_auth(allow_must_change: bool = False):
     def decorator(fn):
@@ -236,7 +220,6 @@ def require_auth(allow_must_change: bool = False):
 
     return decorator
 
-
 def require_csrf(fn):
     @wraps(fn)
     def wrapper(*args, **kwargs):
@@ -261,7 +244,6 @@ def require_csrf(fn):
 
     return wrapper
 
-
 @app.context_processor
 def inject_template_globals() -> dict:
     return {
@@ -270,7 +252,6 @@ def inject_template_globals() -> dict:
         "active_path": request.path,
         "monitoring_active": ENGINE.monitoring_active if ENGINE is not None else False,
     }
-
 
 @app.after_request
 def add_security_headers(resp: Response) -> Response:
@@ -282,7 +263,6 @@ def add_security_headers(resp: Response) -> Response:
         "default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'"
     )
     return resp
-
 
 def _verify_all_models() -> tuple[bool, int]:
     manifest = MODELS_DIR / "model_hashes.json"
@@ -307,7 +287,6 @@ def _verify_all_models() -> tuple[bool, int]:
         _log_sec("MODEL_INTEGRITY_FAIL", str(exc), severity="CRITICAL")
         return False, checked
 
-
 def _tb_telemetry_provider() -> dict:
     if ENGINE is None:
         return {}
@@ -319,7 +298,6 @@ def _tb_telemetry_provider() -> dict:
     except Exception:
         pass
     return st
-
 
 def _tb_rpc_handler(method: str, params: dict) -> dict:
     if ENGINE is None:
@@ -362,7 +340,6 @@ def _tb_rpc_handler(method: str, params: dict) -> dict:
         return {"ok": True, "monitoring_active": st.get("monitoring_active", True), "state": st.get("state", "AWAY")}
     return {"ok": False, "error": f"unknown_method:{m}"}
 
-
 def _get_tb_client() -> ThingsBoardClient:
     global TB_CLIENT
     if TB_CLIENT is None:
@@ -371,7 +348,6 @@ def _get_tb_client() -> ThingsBoardClient:
             rpc_handler=_tb_rpc_handler,
         )
     return TB_CLIENT
-
 
 def _security_audit_snapshot() -> dict:
     cert_file = BASE_DIR / "certs" / "cert.pem"
@@ -503,15 +479,11 @@ def _security_audit_snapshot() -> dict:
         "checks": checks,
     }
 
-
-# ======================== AUTH ROUTES ========================
-
 @app.route("/login", methods=["GET", "POST"])
 def login_page():
     assert ENGINE is not None
     _ensure_default_user()
 
-    # Already logged in -> go directly to destination
     user, _ = _resolve_authenticated_user()
     if user is not None:
         if user["must_change_password"]:
@@ -552,7 +524,6 @@ def login_page():
 
     return render_template("login.html", error=error, next_url=nxt, username="")
 
-
 @app.route("/change-password", methods=["GET", "POST"])
 @require_auth(allow_must_change=True)
 def change_password_page():
@@ -588,7 +559,6 @@ def change_password_page():
 
     return render_template("change_password.html", error=error, forced=user["must_change_password"])
 
-
 @app.route("/logout", methods=["POST"])
 @require_auth(allow_must_change=True)
 @require_csrf
@@ -600,9 +570,6 @@ def logout_action():
         return jsonify({"ok": True, "redirect": "/login"})
     return redirect(url_for("login_page"))
 
-
-# ======================== PAGE ROUTES ========================
-
 @app.route("/")
 @require_auth()
 def home_page():
@@ -611,12 +578,10 @@ def home_page():
     day_stats = ENGINE.db.get_day_history(today)
     return render_template("home.html", today=today, day_stats=day_stats)
 
-
 @app.route("/live")
 @require_auth()
 def live_page():
     return render_template("live.html")
-
 
 @app.route("/history")
 @require_auth()
@@ -624,14 +589,10 @@ def history_page():
     today = dt.date.today().strftime("%Y-%m-%d")
     return render_template("history.html", today=today)
 
-
 @app.route("/profile")
 @require_auth()
 def profile_page():
     return render_template("profile.html")
-
-
-# ======================== MEDIA & LIVE API ========================
 
 def _mjpeg_gen():
     assert ENGINE is not None
@@ -642,12 +603,10 @@ def _mjpeg_gen():
             continue
         yield b"--frame\r\nContent-Type: image/jpeg\r\n\r\n" + frame + b"\r\n"
 
-
 @app.route("/video_feed")
 @require_auth()
 def video_feed():
     return Response(_mjpeg_gen(), mimetype="multipart/x-mixed-replace; boundary=frame")
-
 
 @app.route("/api/status")
 @require_auth()
@@ -657,13 +616,11 @@ def api_status():
     st["sec_alerts_1h"] = ENGINE.db.get_security_logs(limit=1)["alerts_last_hour"]
     return jsonify(st)
 
-
 @app.route("/api/keep_alive")
 @require_auth()
 def api_keep_alive():
     assert ENGINE is not None
     return jsonify(ENGINE.get_keep_alive())
-
 
 @app.route("/api/monitoring", methods=["GET", "POST"])
 @require_auth()
@@ -687,7 +644,6 @@ def api_monitoring():
         return jsonify(res)
     return jsonify({"ok": True, "monitoring_active": ENGINE.monitoring_active})
 
-
 @app.route("/api/config", methods=["GET", "POST"])
 @require_auth()
 @require_csrf
@@ -697,7 +653,6 @@ def api_config():
         return jsonify(ENGINE.update_config(request.get_json(silent=True) or {}))
     return jsonify(ENGINE.get_config())
 
-
 @app.route("/api/calibrate", methods=["POST"])
 @require_auth()
 @require_csrf
@@ -705,14 +660,12 @@ def api_calibrate():
     assert ENGINE is not None
     return jsonify(ENGINE.calibrate_upright())
 
-
 @app.route("/api/calibrate/reset", methods=["POST"])
 @require_auth()
 @require_csrf
 def api_calibrate_reset():
     assert ENGINE is not None
     return jsonify(ENGINE.reset_calibration())
-
 
 @app.route("/api/snooze", methods=["POST"])
 @require_auth()
@@ -723,7 +676,6 @@ def api_snooze():
     ENGINE.snooze(minutes=mins)
     return jsonify({"ok": True, "snoozed_minutes": mins})
 
-
 @app.route("/api/test_alarm", methods=["POST"])
 @require_auth()
 @require_csrf
@@ -732,15 +684,11 @@ def api_test_alarm():
     ENGINE.test_alarm()
     return jsonify({"ok": True, "ts": time.time()})
 
-
-# ======================== READ-ONLY HISTORY & SNAPSHOT API ========================
-
 @app.route("/api/history")
 @require_auth()
 def api_history():
     assert ENGINE is not None
     return jsonify(ENGINE.db.get_summary(window_minutes=int(request.args.get("minutes", "60"))))
-
 
 @app.route("/api/history/days")
 @require_auth()
@@ -748,7 +696,6 @@ def api_history_days():
     assert ENGINE is not None
     days = max(1, min(90, int(request.args.get("days", "30"))))
     return jsonify({"ok": True, "days": ENGINE.db.get_calendar_days(days=days)})
-
 
 @app.route("/api/history/day")
 @require_auth()
@@ -763,7 +710,6 @@ def api_history_day():
         return jsonify({"ok": False, "error": "Ngày không hợp lệ."}), 400
     return jsonify({"ok": True, **data})
 
-
 @app.route("/api/history/image/<int:event_id>")
 @require_auth()
 def api_history_image(event_id: int):
@@ -776,7 +722,6 @@ def api_history_image(event_id: int):
     if root not in target.parents or not target.exists():
         return jsonify({"ok": False, "error": "Tệp ảnh không còn tồn tại."}), 404
     return send_file(target, mimetype="image/jpeg")
-
 
 @app.route("/api/export_csv")
 @require_auth()
@@ -795,9 +740,6 @@ def api_export_csv():
     fname = f"posture_{date_q}.csv" if date_q else "posture_telemetry_rpi5.csv"
     return Response(buf.getvalue(), mimetype="text/csv", headers={"Content-Disposition": f"attachment; filename={fname}"})
 
-
-# ======================== PROFILE & SECURITY API ========================
-
 @app.route("/api/profile", methods=["GET", "POST"])
 @require_auth()
 @require_csrf
@@ -809,7 +751,6 @@ def api_profile():
         updated = ENGINE.db.update_profile(g.user["username"], name)
         return jsonify({"ok": True, "user": updated})
     return jsonify({"ok": True, "user": g.user})
-
 
 @app.route("/api/profile/password", methods=["POST"])
 @require_auth(allow_must_change=True)
@@ -836,12 +777,10 @@ def api_profile_password():
     _log_sec("PASSWORD_CHANGED", "Đã cập nhật mật khẩu đăng nhập mới", severity="INFO")
     return jsonify({"ok": True, "message": "Đã cập nhật mật khẩu và làm mới phiên đăng nhập."})
 
-
 @app.route("/api/security")
 @require_auth()
 def api_security():
     return jsonify(_security_audit_snapshot())
-
 
 @app.route("/api/security/config", methods=["POST"])
 @require_auth()
@@ -881,7 +820,6 @@ def api_security_config():
     _log_sec("SECURITY_CONFIG", "Đã cập nhật cấu hình bảo mật", severity="INFO")
     return jsonify({"ok": True, "audit": _security_audit_snapshot()})
 
-
 @app.route("/api/cloud/thingsboard", methods=["GET", "POST"])
 @require_auth()
 @require_csrf
@@ -902,7 +840,6 @@ def api_cloud_thingsboard():
         return jsonify({"ok": True, "thingsboard": tb.get_status(), "audit": _security_audit_snapshot()})
     return jsonify({"ok": True, "thingsboard": tb.get_status()})
 
-
 @app.route("/api/cloud/thingsboard/test", methods=["POST"])
 @require_auth()
 @require_csrf
@@ -915,7 +852,6 @@ def api_cloud_thingsboard_test():
         severity="INFO" if res.get("ok") else "WARN",
     )
     return jsonify({**res, "audit": _security_audit_snapshot()}), (200 if res.get("ok") else 400)
-
 
 def _run_http_or_tls_server(host: str, port: int, ssl_files: tuple[str, str] | None) -> None:
     """Serve Flask over ThreadedWSGIServer with per-thread TLS handshake & timeout.
@@ -970,7 +906,6 @@ def _run_http_or_tls_server(host: str, port: int, ssl_files: tuple[str, str] | N
     finally:
         srv.server_close()
 
-
 def main() -> None:
     global ENGINE, TLS_ACTIVE
     parser = argparse.ArgumentParser()
@@ -1021,7 +956,6 @@ def main() -> None:
     finally:
         tb.stop()
         ENGINE.stop()
-
 
 if __name__ == "__main__":
     main()

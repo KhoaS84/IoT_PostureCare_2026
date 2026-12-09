@@ -23,7 +23,6 @@ import urllib.request
 from pathlib import Path
 from typing import Callable
 
-
 def _read_cpu_temp_c() -> float | None:
     p = Path("/sys/class/thermal/thermal_zone0/temp")
     try:
@@ -33,12 +32,10 @@ def _read_cpu_temp_c() -> float | None:
         pass
     return None
 
-
 def _clean_host(raw_host: str) -> str:
     h = str(raw_host or "thingsboard.cloud").strip()
     h = h.replace("https://", "").replace("http://", "").strip("/")
     return h or "thingsboard.cloud"
-
 
 class ThingsBoardClient:
     """Non-blocking background telemetry & remote-control client for ThingsBoard Cloud."""
@@ -250,8 +247,6 @@ class ThingsBoardClient:
             "status": self.get_status(),
         }
 
-    # ======================== TRANSPORTS ========================
-
     def _post_https_json(self, host: str, token: str, endpoint: str, payload: dict) -> None:
         safe_token = urllib.parse.quote(token, safe="")
         url = f"https://{host}/api/v1/{safe_token}/{endpoint}"
@@ -303,7 +298,6 @@ class ThingsBoardClient:
         except Exception:
             return False
 
-        # Quick TCP reachability check on port 8883 before starting MQTT loop
         try:
             with socket.create_connection((host, 8883), timeout=2.5):
                 pass

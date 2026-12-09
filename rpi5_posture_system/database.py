@@ -12,12 +12,10 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-
 def _hash_password(password: str, iterations: int = 260_000) -> str:
     salt = secrets.token_hex(16)
     dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt.encode("utf-8"), iterations).hex()
     return f"pbkdf2:sha256:{iterations}${salt}${dk}"
-
 
 def _verify_password(stored_hash: str, password: str) -> bool:
     try:
@@ -35,17 +33,14 @@ def _verify_password(stored_hash: str, password: str) -> bool:
     except Exception:
         return False
 
-
 def _local_day_str(ts: float | None = None) -> str:
     return dt.datetime.fromtimestamp(time.time() if ts is None else ts).strftime("%Y-%m-%d")
-
 
 def _day_bounds_epoch(day_str: str) -> tuple[float, float]:
     d = dt.datetime.strptime(day_str, "%Y-%m-%d")
     start = d.timestamp()
     end = (d + dt.timedelta(days=1)).timestamp()
     return start, end
-
 
 class PostureDatabase:
     """SQLite WAL storage with separated WRITE (engine/auth) and READ-ONLY (history) access."""
@@ -113,7 +108,6 @@ class PostureDatabase:
                 )
             """)
 
-            # Auto-migrate legacy posture_logs.db seamlessly
             existing_cols = {r["name"] for r in conn.execute("PRAGMA table_info(posture_events)").fetchall()}
             migrations = (
                 ("day_str", "TEXT NOT NULL DEFAULT ''"),
@@ -124,7 +118,6 @@ class PostureDatabase:
                 if col not in existing_cols:
                     conn.execute(f"ALTER TABLE posture_events ADD COLUMN {col} {ddl}")
 
-            # Backfill empty day_str on migrated rows
             empty_rows = conn.execute("SELECT id, ts FROM posture_events WHERE day_str = ''").fetchall()
             if empty_rows:
                 conn.executemany(
@@ -147,7 +140,6 @@ class PostureDatabase:
             """)
             conn.execute("CREATE INDEX IF NOT EXISTS idx_seclogs_ts ON security_logs(ts)")
 
-            # Scrub legacy username mentions from historical security logs
             legacy_logs = conn.execute(
                 "SELECT id, detail FROM security_logs WHERE detail LIKE '%''%' OR detail LIKE '%admin%'"
             ).fetchall()
@@ -162,8 +154,6 @@ class PostureDatabase:
                         cleaned.append((txt, r["id"]))
                 if cleaned:
                     conn.executemany("UPDATE security_logs SET detail = ? WHERE id = ?", cleaned)
-
-    # ======================== USERS / AUTH ========================
 
     def ensure_default_user(
         self,
@@ -234,8 +224,6 @@ class PostureDatabase:
             )
             row = conn.execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
             return self._public_user(row) if row is not None else None
-
-    # ======================== WRITE: ENGINE & SECURITY ========================
 
     def log_sample(
         self,
@@ -309,8 +297,6 @@ class PostureDatabase:
                     except Exception:
                         pass
         return int(deleted)
-
-    # ======================== READ-ONLY: SECURITY & HISTORY ========================
 
     def get_security_logs(self, limit: int = 20, alert_window_min: int = 60) -> dict:
         cutoff = time.time() - alert_window_min * 60.0
@@ -434,7 +420,6 @@ class PostureDatabase:
                 return "WARNING" if st == "WARNING" else ("GOOD" if raw_label == "TUP" else "WARNING")
             return "GOOD" if (st == "GOOD" or raw_label == "TUP") else "WARNING"
 
-        # Build continuous colored intervals; gaps > gap_threshold_sec remain blank (OFF / paused)
         default_step = 4.0
         n = len(rows)
         for i, r in enumerate(rows):
@@ -469,7 +454,6 @@ class PostureDatabase:
                     }
                 )
 
-        # Downsample evenly if day has many rows, while ALWAYS keeping ALARM, first, and last rows
         if n > max_samples and max_samples >= 2:
             keep_idx = {int(round(i * (n - 1) / (max_samples - 1))) for i in range(max_samples)}
             picked = [r for idx, r in enumerate(rows) if (idx in keep_idx or r["alarm_fired"] == 1)]

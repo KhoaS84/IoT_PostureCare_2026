@@ -41,7 +41,6 @@ from upper_body_features import (
 
 MODELS_DIR = Path(os.environ.get("POSTURE_MODELS_DIR", BASE_DIR / "models")).expanduser().resolve()
 
-
 class LandmarkSmoother:
     def __init__(self, alpha: float = 0.45, min_alpha: float = 0.14, deadzone: float = 1.8) -> None:
         self.alpha = alpha
@@ -66,7 +65,6 @@ class LandmarkSmoother:
     def reset(self) -> None:
         self._state = None
 
-
 class FrameBuffer:
     def __init__(self) -> None:
         self._cond = threading.Condition()
@@ -87,7 +85,6 @@ class FrameBuffer:
         with self._cond:
             self._cond.wait(timeout)
             return self._jpeg
-
 
 class DualPostureEngine:
     def __init__(
@@ -408,7 +405,6 @@ class DualPostureEngine:
 
     @staticmethod
     def _compute_nose_shoulder_ratio(pts7_2d: np.ndarray, pts7_3d: np.ndarray) -> float:
-        # Normalized vertical distance from Nose to Midpoint of Shoulders (shrinks sharply on forward lean TLF)
         m_sh_3d = 0.5 * (pts7_3d[3] + pts7_3d[4])
         sh_w_3d = float(np.linalg.norm(pts7_3d[3] - pts7_3d[4]))
         r3d = float(m_sh_3d[1] - pts7_3d[0, 1]) / max(sh_w_3d, 0.15)
@@ -453,7 +449,6 @@ class DualPostureEngine:
                     new_probs[k] = round(rem / max(1, len(other_keys)), 3)
             return target_lbl, float(np.clip(max(float(p_bad), c_val), 0.0, 1.0)), new_probs
 
-        # 1. Lateral lean disambiguation via shoulder slope + roll (TLL vs TLR)
         if abs_slope >= 9.0 or abs_roll >= 12.0:
             lat_signal = (-slope * 1.25) + (roll * 0.75)
             lat_lbl = "TLL" if lat_signal > 0.0 else "TLR"
@@ -467,7 +462,6 @@ class DualPostureEngine:
                 return _shift_probs(lat_lbl, 0.62 + (strength - 9.0) * 0.028)
             return label, p_bad, probs_map
 
-        # 2. Forward lean detection via nose-to-shoulder-midpoint vertical shrinkage when shoulders are level
         if drop_pct >= 24.0 and label in ("TUP", "TLB"):
             conf = 0.66 + (drop_pct - 24.0) * 0.011
             return _shift_probs("TLF", conf)
@@ -480,7 +474,6 @@ class DualPostureEngine:
         neck = float(angles.get("neck_pitch_deg", 0.0))
         slope = abs(float(angles.get("shoulder_slope_deg", 0.0)))
 
-        # ISO 11226:2000 & RULA physical safe-zone guard prevents false TLF alarms from desk camera tilt/domain shift
         phys_tlf = pitch >= 16.0 or neck >= 24.0
         phys_tlb = pitch <= -15.0
         phys_lat = abs(roll) >= 14.0 or slope >= 12.0
@@ -519,7 +512,6 @@ class DualPostureEngine:
             from picamera2 import Picamera2
 
             picam2 = Picamera2()
-            # Full-FoV 2x2 binned sensor readout prevents ov5647 center-crop so hips stay in view
             try:
                 cfg = picam2.create_video_configuration(
                     main={"size": (self.width, self.height), "format": "RGB888"},
@@ -617,7 +609,6 @@ class DualPostureEngine:
         torso_inc = math.degrees(math.acos(float(np.clip(np.dot(v_h, v_up) / nh, -1.0, 1.0))))
         neck_inc = math.degrees(math.acos(float(np.clip(np.dot(v_e, v_up) / ne, -1.0, 1.0))))
 
-        # Deviation of mid-spine/shoulder off straight Hip->Ear line (reveals curved back clearly)
         v_line = p_ear - p_hip
         n_line = float(np.linalg.norm(v_line)) + 1e-6
         t_proj = float(np.clip(np.dot(p_sh - p_hip, v_line) / (n_line * n_line), 0.15, 0.85))
@@ -644,7 +635,7 @@ class DualPostureEngine:
         if sv_clf is not None:
             feat6 = np.array([spine_deg, torso_inc, neck_inc, head_offset, sh_offset, neck_torso_ratio], dtype=np.float32)
             _, _, probs = sv_clf.predict(feat6)
-            kan_p_bad = float(probs[0])  # classes=["BAD", "GOOD"]
+            kan_p_bad = float(probs[0])
             if rule_bad:
                 p_bad = max(kan_p_bad, 0.78)
             elif spine_deg >= 165.0 and torso_inc <= 16.0 and neck_inc <= 22.0:
@@ -1098,10 +1089,10 @@ class DualPostureEngine:
         dir2_pts: tuple | None,
         pts25_2d: np.ndarray | None = None,
     ) -> None:
-        ok_col = (74, 163, 22)     # BGR emerald
-        bad_col = (68, 38, 220)    # BGR rose-red
-        accent = (235, 99, 37)     # BGR cobalt blue
-        est_col = (6, 119, 217)    # BGR amber
+        ok_col = (74, 163, 22)
+        bad_col = (68, 38, 220)
+        accent = (235, 99, 37)
+        est_col = (6, 119, 217)
         col = ok_col if label == "TUP" else bad_col
 
         if dir2_pts is not None:
@@ -1109,11 +1100,9 @@ class DualPostureEngine:
             bend_pct = float(dir2_pts[5])
             is_curved = label != "TUP" or bend_pct >= 6.0
 
-            # Reference straight line from Hip to Ear + vertical axis
             self._draw_dashed_line(img, p_hip, (p_hip[0], max(12, p_ear[1] - 25)), (180, 190, 204), 1)
             self._draw_dashed_line(img, p_hip, p_ear, (148, 163, 184), 2)
 
-            # Smooth quadratic spine curve passing through Hip -> Spine Bend Node -> Ear
             curve = []
             for k in range(17):
                 t = k / 16.0
@@ -1122,7 +1111,6 @@ class DualPostureEngine:
                 curve.append((cx, cy))
             cv2.polylines(img, [np.array(curve, dtype=np.int32)], False, est_col if hips_estimated else col, 4, cv2.LINE_AA)
 
-            # Deviation connector & Spine Bend Node popping off the straight line when back curves
             if is_curved:
                 cv2.line(img, p_proj, p_bend, bad_col, 2, cv2.LINE_AA)
                 cv2.circle(img, p_bend, 11, (255, 255, 255), -1, cv2.LINE_AA)

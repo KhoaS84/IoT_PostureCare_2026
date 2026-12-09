@@ -64,11 +64,9 @@ plt.rcParams["axes.unicode_minus"] = False
 LABEL2ID = {c: i for i, c in enumerate(UPPER_CLASSES)}
 EVAL_ANGLES = [-90, -60, -45, -30, 0, 30, 45, 60, 90]
 
-
 def set_seed(seed: int = 42) -> None:
     np.random.seed(seed)
     torch.manual_seed(seed)
-
 
 def train_torch_classifier(
     model_type: str,
@@ -92,7 +90,6 @@ def train_torch_classifier(
         opt = torch.optim.AdamW(model.parameters(), lr=0.004, weight_decay=2e-4)
         sched = torch.optim.lr_scheduler.ExponentialLR(opt, gamma=0.94)
 
-    # Inverse-frequency class weights to handle class imbalance (TLF/TUP vs TLB/TLL/TLR)
     counts = np.bincount(y_train, minlength=len(UPPER_CLASSES)).astype(np.float32)
     weights = counts.sum() / (len(UPPER_CLASSES) * np.maximum(counts, 1.0))
     loss_fn = nn.CrossEntropyLoss(weight=torch.tensor(weights, dtype=torch.float32))
@@ -118,14 +115,12 @@ def train_torch_classifier(
     model.eval()
     return model, scaler
 
-
 def predict_torch(model: nn.Module, scaler: StandardScaler, X: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     X_s = scaler.transform(X).astype(np.float32)
     with torch.no_grad():
         logits = model(torch.tensor(X_s, dtype=torch.float32))
         probs = torch.softmax(logits, dim=-1).numpy()
     return probs.argmax(axis=1), probs
-
 
 def build_mvs_augmented_training(
     joints_tr: np.ndarray,
@@ -139,7 +134,6 @@ def build_mvs_augmented_training(
     rng = np.random.default_rng(seed)
     X_parts, y_parts = [], []
 
-    # Original frontal view
     if use_canonical:
         f0, _ = canonicalize_and_extract_features(joints_tr)
     else:
@@ -147,7 +141,6 @@ def build_mvs_augmented_training(
     X_parts.append(f0)
     y_parts.append(y_tr)
 
-    # MVS augmented viewpoints across [-90, +90] yaw and [-12, +12] pitch + camera Z noise
     for _ in range(n_views):
         yaws = rng.uniform(-90.0, 90.0, size=len(joints_tr))
         pitches = rng.uniform(-10.0, 10.0, size=len(joints_tr))
@@ -161,13 +154,11 @@ def build_mvs_augmented_training(
 
     return np.concatenate(X_parts, axis=0), np.concatenate(y_parts, axis=0)
 
-
 def eval_binary_ergonomic(y_true: np.ndarray, y_pred: np.ndarray) -> tuple[float, float]:
     """Binary ergonomic metrics: Good (TUP=0) vs Bad (1..4)."""
     yt_bad = (y_true != 0).astype(int)
     yp_bad = (y_pred != 0).astype(int)
     return float(accuracy_score(yt_bad, yp_bad) * 100.0), float(recall_score(yt_bad, yp_bad) * 100.0)
-
 
 def measure_single_frame_us(fn, x_single: np.ndarray, reps: int = 1000) -> float:
     for _ in range(50):
@@ -177,19 +168,10 @@ def measure_single_frame_us(fn, x_single: np.ndarray, reps: int = 1000) -> float
         fn(x_single)
     return (time.perf_counter() - t0) * 1e6 / reps
 
-
 def test_temporal_fsm_false_alarms() -> dict:
     """Verify Temporal Hysteresis FSM on a synthetic 60-second realistic scenario (0% false alarms on transient shifts)."""
     fsm_demo = PostureAlertFSM(AlertConfig.demo_preset())
     fsm_work = PostureAlertFSM(AlertConfig.work_preset())
-    # Timeline at 10 Hz (600 ticks = 60s):
-    #  0-10s: Good
-    # 10-12.5s: Reach for water (2.5s bad -> MUST NOT alarm!)
-    # 12.5-20s: Good
-    # 20-24s: Pick up pen (4.0s bad -> Demo enters Grace/no alarm; Work ignores!)
-    # 24-28s: Good
-    # 28-45s: Sustained slouch (17s bad -> Demo triggers alarm at 10s = t=38s; Work warns at 15s = t=43s)
-    # 45-60s: Good recovery (resets after 2s/3s)
     demo_transient_alarms = 0
     demo_sustained_alarms = 0
     work_transient_alarms = 0
@@ -226,20 +208,18 @@ def test_temporal_fsm_false_alarms() -> dict:
         "work_warning_ticks": work_warnings,
     }
 
-
 def main() -> None:
     set_seed(42)
     df = pd.read_csv(DATA_CSV)
     subjects = sorted(df["subject"].unique().tolist())
     y_all = df["upperbody_label"].map(LABEL2ID).to_numpy(dtype=np.int64)
     subj_all = df["subject"].to_numpy()
-    joints_all = extract_raw_7_joints_from_df(df)  # (4794, 7, 3)
+    joints_all = extract_raw_7_joints_from_df(df)
 
     print(f"Loaded MultiPosture: {len(df)} samples, {len(subjects)} subjects, 7 upper-body 3D joints.")
     feats_canon_all, biomech_all = canonicalize_and_extract_features(joints_all)
     feats_raw_all = joints_all.reshape(len(joints_all), -1)
 
-    # Pre-generate deterministic unseen multi-view test sets per angle (+1.5cm Z-noise)
     rng_eval = np.random.default_rng(2026)
     test_views_raw: dict[int, np.ndarray] = {}
     test_views_canon: dict[int, np.ndarray] = {}
@@ -288,7 +268,6 @@ def main() -> None:
                 X_tr = feats_canon_all[tr_mask] if use_canon else feats_raw_all[tr_mask]
                 y_tr_aug = y_tr
 
-            # Fit model
             if mtype in ("KAN", "MLP"):
                 model, scaler = train_torch_classifier(mtype, X_tr, y_tr_aug, epochs=20, batch_size=512, seed=42 + int(s_id))
                 if param_cnt is None:
@@ -312,7 +291,6 @@ def main() -> None:
                     lat_us = measure_single_frame_us(lambda z: clf.predict(z), x1_s, reps=300)
                 pred_fn = lambda X_eval, c=clf, sc=scaler: c.predict(sc.transform(X_eval))
 
-            # Evaluate Frontal (0 deg) and All Unseen Angles
             eval_dict = test_views_canon if use_canon else test_views_raw
             yp_0 = pred_fn(eval_dict[0][te_mask])
             acc_0 = accuracy_score(y_te, yp_0) * 100.0
@@ -386,7 +364,6 @@ def main() -> None:
     angle_df.to_csv(OUT_DIR / "direction1_multiview_angle_curves.csv", index=False, encoding="utf-8-sig")
     subj_df.to_csv(OUT_DIR / "direction1_loso_per_subject.csv", index=False, encoding="utf-8-sig")
 
-    # Train final deployment Upper-Body KAN & MLP on 100% subjects + MVS augmentation and export .pt + .onnx
     X_full, y_full = build_mvs_augmented_training(joints_all, y_all, use_canonical=True, n_views=3, z_noise_std=0.015, seed=42)
     kan_prod, kan_scaler = train_torch_classifier("KAN", X_full, y_full, epochs=25, batch_size=512, seed=42)
     mlp_prod, mlp_scaler = train_torch_classifier("MLP", X_full, y_full, epochs=25, batch_size=512, seed=42)
@@ -413,7 +390,6 @@ def main() -> None:
         "scaler_scale": mlp_scaler.scale_.tolist(),
     }, MODEL_DIR / "upper_body_mlp.pt")
 
-    # Export ONNX for lightweight Raspberry Pi 5 deployment (onnxruntime without full PyTorch!)
     onnx_exported = False
     try:
         dummy = torch.randn(1, 27, dtype=torch.float32)
@@ -447,11 +423,8 @@ def main() -> None:
             "input_dim": 27,
         }, f, indent=2)
 
-    # Verify Temporal Hysteresis FSM
     fsm_check = test_temporal_fsm_false_alarms()
 
-    # ============ PLOTS (4 publication 300-DPI figures) ============
-    # Fig 1: Multi-View Robustness across Camera Yaw [-90, +90]
     fig, ax = plt.subplots(figsize=(10.5, 5.0))
     plot_models = [
         ("Raw-3D MLP (Baseline Paper)", "#94a3b8", "--", "o"),
@@ -474,7 +447,6 @@ def main() -> None:
     fig.savefig(OUT_DIR / "fig1_multiview_robustness.png", dpi=300)
     plt.close(fig)
 
-    # Fig 2: Per-Subject LOSO Comparison (KAN vs MLP across 13 subjects — Multi-View)
     fig, ax = plt.subplots(figsize=(11.5, 4.8))
     sub_plot = subj_df[subj_df["Model"].isin(["Raw-3D MLP (Baseline Paper)", "View-Inv Upper-Body MLP (Ours)", "View-Inv Upper-Body KAN (Ours)"])]
     sns.barplot(data=sub_plot, x="Subject", y="MultiView_Acc(%)", hue="Model", ax=ax, palette=["#94a3b8", "#2563eb", "#dc2626"])
@@ -488,7 +460,6 @@ def main() -> None:
     fig.savefig(OUT_DIR / "fig2_loso_per_subject_multiview.png", dpi=300)
     plt.close(fig)
 
-    # Fig 3: Confusion Matrix of View-Inv Upper-Body KAN (13-fold LOSO)
     yt_kan = np.concatenate(kan_all_yt)
     yp_kan = np.concatenate(kan_all_yp)
     cm = confusion_matrix(yt_kan, yp_kan, normalize="true") * 100.0
@@ -501,7 +472,6 @@ def main() -> None:
     fig.savefig(OUT_DIR / "fig3_confusion_matrix_kan.png", dpi=300)
     plt.close(fig)
 
-    # Fig 4: Biomechanical Feature Distributions (Torso Pitch & Roll across 5 classes)
     bio_df = pd.DataFrame(biomech_all, columns=BIOMECH_FEATURE_NAMES)
     bio_df["Posture"] = df["upperbody_label"].values
     fig, axes = plt.subplots(1, 2, figsize=(12.0, 4.6))
@@ -538,7 +508,6 @@ def main() -> None:
     print("\nTemporal FSM Verification:", json.dumps(fsm_check, indent=2))
     print(f"\nSaved models to: {MODEL_DIR}")
     print(f"Saved outputs & 4 figures to: {OUT_DIR}")
-
 
 if __name__ == "__main__":
     main()

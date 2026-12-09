@@ -13,7 +13,6 @@ import torch
 import torch.nn as nn
 import torch.nn.functional as F
 
-
 class KANLinear(nn.Module):
     """Efficient B-Spline Kolmogorov-Arnold Linear layer (pure PyTorch, ONNX-compatible)."""
 
@@ -58,14 +57,13 @@ class KANLinear(nn.Module):
                 * self.scale_noise
                 / self.grid_size
             )
-            # Small smooth spline weight initialization
             nn.init.normal_(self.spline_weight, mean=0.0, std=self.scale_spline * 0.08)
             _ = noise
 
     def b_splines(self, x: torch.Tensor) -> torch.Tensor:
         """Compute B-spline basis values of shape (batch, in_features, grid_size + spline_order)."""
-        x_exp = x.unsqueeze(-1)  # (B, in, 1)
-        grid = self.grid         # (in, grid_size + 2*order + 1)
+        x_exp = x.unsqueeze(-1)
+        grid = self.grid
         bases = ((x_exp >= grid[:, :-1]) & (x_exp < grid[:, 1:])).to(x.dtype)
         for k in range(1, self.spline_order + 1):
             denom1 = grid[:, k:-1] - grid[:, : -(k + 1)]
@@ -84,7 +82,6 @@ class KANLinear(nn.Module):
 
     def regularization_loss(self, l1_weight: float = 1e-4) -> torch.Tensor:
         return l1_weight * self.spline_weight.abs().mean()
-
 
 class UpperBodyKAN(nn.Module):
     """Compact 1-hidden-layer KAN for Upper-Body Sitting Posture Recognition."""
@@ -107,7 +104,6 @@ class UpperBodyKAN(nn.Module):
 
     def reg_loss(self) -> torch.Tensor:
         return self.layer1.regularization_loss() + self.layer2.regularization_loss()
-
 
 class UpperBodyMLP(nn.Module):
     """3-hidden-layer MLP baseline matching Carneros-Prado et al. (IEEE Access 2024)."""
@@ -134,7 +130,6 @@ class UpperBodyMLP(nn.Module):
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         return self.net(x)
-
 
 def count_parameters(model: nn.Module) -> int:
     return sum(p.numel() for p in model.parameters() if p.requires_grad)

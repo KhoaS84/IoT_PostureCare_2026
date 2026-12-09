@@ -8,7 +8,6 @@ Chạy:   python main.py                    (mặc định XGBoost)
 Phím:   Q = thoát
 Cấu trúc thư mục:  main.py, posture_core.py, models/pose_landmarker_heavy.task, weight/*.joblib
 """
-#https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_heavy/float16/1/pose_landmarker_heavy.task
 
 import argparse
 import sys
@@ -22,13 +21,12 @@ from posture_core import (BASE_DIR, LABEL_VI, AlertConfig, AlertStateMachine, Po
                           State, frame_quality, landmarks_to_features)
 
 MODEL_PATH = BASE_DIR / "models" / "pose_landmarker_heavy.task"
-MIN_UPPER_VIS = 0.5     # độ tin cậy trung bình của mũi, 2 tai, 2 vai; thấp hơn -> bỏ frame
-MIN_CONF = 0.0          # đặt ~0.5 để bỏ frame mà XGBoost/RF không chắc chắn (SVM không có độ tin cậy)
-REQUIRE_HIPS = False    # True: bỏ frame khi không thấy hông (xem ghi chú trong câu trả lời)
+MIN_UPPER_VIS = 0.5
+MIN_CONF = 0.0
+REQUIRE_HIPS = False
 MIN_HIP_VIS = 0.3
 DRAW_IDS = [0, 7, 8, 11, 12, 13, 14, 15, 16, 23, 24]
 BONES = [(7, 11), (8, 12), (11, 12), (11, 23), (12, 24), (23, 24), (11, 13), (13, 15), (12, 14), (14, 16)]
-
 
 def beep():
     def _run():
@@ -41,11 +39,9 @@ def beep():
             sys.stdout.flush()
     threading.Thread(target=_run, daemon=True).start()
 
-
 def put(img, text, y, color=(255, 255, 255), scale=0.65, thick=2):
     cv2.putText(img, text, (15, y), cv2.FONT_HERSHEY_SIMPLEX, scale, (0, 0, 0), thick + 2, cv2.LINE_AA)
     cv2.putText(img, text, (15, y), cv2.FONT_HERSHEY_SIMPLEX, scale, color, thick, cv2.LINE_AA)
-
 
 def main():
     ap = argparse.ArgumentParser()
@@ -78,7 +74,6 @@ def main():
             ts = max(int(now * 1000), last_ts + 1)
             last_ts = ts
 
-            # Suy luận trên ảnh GỐC (không lật gương) để khớp trái/phải của dữ liệu huấn luyện
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             res = landmarker.detect_for_video(mp.Image(image_format=mp.ImageFormat.SRGB, data=rgb), ts)
 
@@ -108,7 +103,6 @@ def main():
                     print(f"[{info['title']}] {info['message']}")
                 last_level = info["level"]
 
-            # ---- hiển thị (lật gương cho tự nhiên; chữ không dấu) ----
             disp = cv2.flip(frame, 1)
             if res.pose_landmarks:
                 lm = res.pose_landmarks[0]
@@ -142,7 +136,6 @@ def main():
 
     cap.release()
     cv2.destroyAllWindows()
-
 
 if __name__ == "__main__":
     main()

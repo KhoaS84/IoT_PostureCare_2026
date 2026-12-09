@@ -4,7 +4,6 @@ from collections import deque
 from dataclasses import asdict, dataclass
 import time
 
-
 @dataclass
 class AlertConfig:
     mode: str = "DEMO"
@@ -44,7 +43,6 @@ class AlertConfig:
             cooldown_sec=45.0,
             sedentary_break_sec=2700.0,
         )
-
 
 class PostureAlertFSM:
     def __init__(self, config: AlertConfig | None = None) -> None:

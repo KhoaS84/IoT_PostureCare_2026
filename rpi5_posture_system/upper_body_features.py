@@ -23,7 +23,6 @@ UPPER_CLASS_NAMES_VI: dict[str, str] = {
     "TLR": "Nghiêng sang phải",
 }
 
-
 def canonicalize_and_extract_features(joints_raw: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     pts = np.asarray(joints_raw, dtype=np.float32)
     single = pts.ndim == 2
@@ -72,7 +71,6 @@ def canonicalize_and_extract_features(joints_raw: np.ndarray) -> tuple[np.ndarra
     feats = np.concatenate([canonical.reshape(-1, 21), biomech], axis=-1).astype(np.float32)
     return (feats[0], biomech[0]) if single else (feats, biomech)
 
-
 def biomech_dict(biomech_vec: np.ndarray) -> dict[str, float]:
     v = np.asarray(biomech_vec, dtype=float).ravel()
     return {
@@ -84,7 +82,6 @@ def biomech_dict(biomech_vec: np.ndarray) -> dict[str, float]:
         "head_protrusion_ratio": round(float(v[5]), 3),
         "approx_cva_deg": round(float(90.0 - v[2]), 1),
     }
-
 
 def compute_yaw_estimate_deg(joints_raw: np.ndarray) -> float:
     pts = np.asarray(joints_raw, dtype=np.float32)

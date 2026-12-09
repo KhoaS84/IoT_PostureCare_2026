@@ -22,13 +22,11 @@ from team_ml_classifier import TeamML75Classifier
 from temporal_alert_fsm import AlertConfig, PostureAlertFSM
 from upper_body_features import UPPER_CLASSES, canonicalize_and_extract_features
 
-
 def _rot_y(pts: np.ndarray, yaw_deg: float) -> np.ndarray:
     r = np.deg2rad(yaw_deg)
     c, s = np.cos(r), np.sin(r)
     x, y, z = pts[:, 0], pts[:, 1], pts[:, 2]
     return np.stack([c * x + s * z, y, -s * x + c * z], axis=-1).astype(np.float32)
-
 
 def test_view_invariant_kan_and_mlp() -> None:
     refresh_model_manifest(BASE_DIR / "models")
@@ -53,7 +51,6 @@ def test_view_invariant_kan_and_mlp() -> None:
             assert lbl_k == expected and lbl_m == expected
     print("[PASS] Test 1: View-Invariant 7-joint KAN & MLP exact (25/25)")
 
-
 def test_team_25kpt_multiview_weights() -> None:
     ml75 = TeamML75Classifier(BASE_DIR / "models", prefer_multiview=True)
     assert ml75.available is True and len(ml75.feature_names) == 75
@@ -71,7 +68,6 @@ def test_team_25kpt_multiview_weights() -> None:
             assert lbl_r == expected_lbl and used_r == "random_forest"
             assert (p_bad < 0.5) == (expected_lbl == "TUP")
     print("[PASS] Test 1B: Team 25-Keypoint (75-feat) Multi-View SVM & RF weights + SHA-256 verified (5/5 classes)")
-
 
 def test_engine_guards_and_dir2() -> None:
     try:
@@ -113,7 +109,6 @@ def test_engine_guards_and_dir2() -> None:
     )
     assert lbl_slouch == "TLF" and p_slouch >= 0.90
 
-    # Geometry posture fusion: Shoulder-slope (TLL/TLR) + Nose-to-shoulder-midpoint shrinkage (TLF)
     base_probs = {"TUP": 0.15, "TLF": 0.70, "TLB": 0.05, "TLL": 0.05, "TLR": 0.05}
     lbl_tll, p_tll, _ = eng._apply_geometry_posture_fusion(
         "TLF", 0.85, base_probs, {"torso_pitch_deg": 12.0, "torso_roll_deg": 11.0, "shoulder_slope_deg": -14.5, "nose_sh_drop_pct": 25.0}
@@ -127,7 +122,6 @@ def test_engine_guards_and_dir2() -> None:
         "TLF", 0.88, base_probs, {"torso_pitch_deg": 25.0, "torso_roll_deg": 1.0, "shoulder_slope_deg": -1.5, "nose_sh_drop_pct": 42.0}
     )
     assert lbl_true_tlf == "TLF"
-    # Level shoulders + sharp nose-to-shoulder shrinkage MUST catch TLF even if model says TUP
     tup_probs = {"TUP": 0.72, "TLF": 0.20, "TLB": 0.03, "TLL": 0.03, "TLR": 0.02}
     lbl_ns_tlf, p_ns_tlf, _ = eng._apply_geometry_posture_fusion(
         "TUP", 0.28, tup_probs, {"torso_pitch_deg": 10.0, "torso_roll_deg": 0.5, "shoulder_slope_deg": 1.0, "nose_sh_drop_pct": 34.0}
@@ -153,9 +147,7 @@ def test_engine_guards_and_dir2() -> None:
     assert lbl_b == "TLF" and p_b >= 0.72 and ang_b["dir2_spine_deg"] < 160.0
     print("[PASS] Test 4 & 5: Adaptive Smoother & Dir-2 Side-View KAN verified")
 
-
 def test_fsm_db_users_history24h_and_templates() -> None:
-    # Test 6: Temporal FSM + reset()
     fsm = PostureAlertFSM(AlertConfig.demo_preset())
     transient, sustained = 0, 0
     for tick in range(500):
@@ -170,11 +162,9 @@ def test_fsm_db_users_history24h_and_templates() -> None:
     fsm.reset()
     assert fsm.state == "AWAY" and fsm.bad_start_ts is None
 
-    # Test 7: SQLite WAL, Hashed Users, Read-Only enforcement, 24h OFF gaps & 3D keypoints
     with tempfile.TemporaryDirectory() as td:
         db = PostureDatabase(Path(td) / "v2_test.db")
 
-        # Users table + hashed password + force change
         u = db.ensure_default_user("admin", "Posture123", must_change=True)
         assert u["must_change_password"] is True
         assert db.verify_user("admin", "WrongPass") is None
@@ -185,7 +175,6 @@ def test_fsm_db_users_history24h_and_templates() -> None:
         assert u2 is not None and u2["must_change_password"] is False
         assert db.verify_user("admin", "Posture123") is None
 
-        # Genuine SQLite read-only enforcement on _conn_ro()
         ro_blocked = False
         try:
             with db._conn_ro() as ro_conn:
@@ -194,20 +183,18 @@ def test_fsm_db_users_history24h_and_templates() -> None:
             ro_blocked = True
         assert ro_blocked is True
 
-        # 24h timeline with a 2-hour OFF/paused gap between 09:00 and 11:00
         day = dt.date.today().strftime("%Y-%m-%d")
         t0 = dt.datetime.strptime(day + " 09:00:00", "%Y-%m-%d %H:%M:%S").timestamp()
         kp25 = [[0.01 * i, -0.5 + 0.02 * i, -0.1] for i in range(25)]
         db.log_sample("mv_xgboost", "GOOD", "TUP", 0.05, 2.0, 0.5, 84.0, 3.0, False, keypoints_3d=kp25, ts=t0)
         db.log_sample("mv_xgboost", "GOOD", "TUP", 0.06, 2.5, 0.4, 83.0, 4.0, False, keypoints_3d=kp25, ts=t0 + 10.0)
-        # 2-hour gap (machine off / paused) -> MUST NOT merge segments or distort active_sec
         db.log_sample("mv_xgboost", "ALARM", "TLF", 0.94, 27.0, 1.0, 45.0, 10.0, True, keypoints_3d=kp25, image_path=f"{day}/alarm_1.jpg", ts=t0 + 7200.0)
 
         h24 = db.get_day_history(day)
         assert h24["has_data"] is True and h24["total_rows"] == 3 and h24["alarms_count"] == 1
-        assert len(h24["segments"]) == 2  # separated cleanly by the 2-hour OFF gap
-        assert h24["off_sec"] > 80000.0   # OFF time properly accounted & excluded from good_pct
-        assert h24["active_sec"] < 60.0   # 2h OFF gap is NOT counted as sitting time
+        assert len(h24["segments"]) == 2
+        assert h24["off_sec"] > 80000.0
+        assert h24["active_sec"] < 60.0
         assert h24["samples"][0]["keypoints"] is not None and len(h24["samples"][0]["keypoints"]) == 25
         assert h24["samples"][2]["has_image"] is True
         assert len(db.get_calendar_days(7)) == 1
@@ -216,7 +203,6 @@ def test_fsm_db_users_history24h_and_templates() -> None:
         sec = db.get_security_logs(10)
         assert sec["alerts_last_hour"] == 1 and sec["events"][0]["event_type"] == "LOGIN_FAIL"
 
-    # Test 8: All v2 multi-page templates & offline 3D canvas enforce strict minimalist UI rules
     required_files = [
         "templates/base.html",
         "templates/login.html",
@@ -248,7 +234,6 @@ def test_fsm_db_users_history24h_and_templates() -> None:
     assert "skeleton3dCanvas" in hist_html and "timelineBar" in hist_html and "datePicker" in hist_html
     print("[PASS] Test 6, 7 & 8: FSM reset, SQLite WAL Read-Only, Users Hash, 24h OFF-gap & Zero-Scroll Clean UI verified")
 
-
 def test_i9_model_tamper() -> None:
     with tempfile.TemporaryDirectory() as td:
         tdir = Path(td)
@@ -269,7 +254,6 @@ def test_i9_model_tamper() -> None:
             tamper_caught = True
         assert tamper_caught is True
     print("[PASS] Test 9: SHA-256 Model Tamper Guard (I9) verified")
-
 
 def test_webapp_session_auth_pause_history_and_security() -> None:
     try:
@@ -298,7 +282,6 @@ def test_webapp_session_auth_pause_history_and_security() -> None:
 
             c = wa.app.test_client()
 
-            # Test 10: Unauthenticated pages redirect -> /login; API & video_feed return 401
             r_home = c.get("/")
             assert r_home.status_code == 302 and "/login" in r_home.headers["Location"]
             assert c.get("/live").status_code == 302
@@ -306,7 +289,6 @@ def test_webapp_session_auth_pause_history_and_security() -> None:
             assert c.get("/api/status").status_code == 401
             assert c.get("/video_feed").status_code == 401
 
-            # Test 11: Login with default password forces redirect -> /change-password
             r_bad = c.post("/login", data={"username": "admin", "password": "WrongPassword1"})
             assert r_bad.status_code == 401
             r_login = c.post("/login", data={"username": "admin", "password": wa.DEFAULT_ADMIN_PASS})
@@ -314,7 +296,6 @@ def test_webapp_session_auth_pause_history_and_security() -> None:
             assert c.get("/").status_code == 302 and "/change-password" in c.get("/").headers["Location"]
             assert c.get("/api/status").status_code == 403
 
-            # Change default password using session CSRF token -> unlocks full app
             r_cp_get = c.get("/change-password")
             m_tok = re.search(r'name="csrf_token"\s+value="([^"]+)"', r_cp_get.get_data(as_text=True))
             assert m_tok is not None
@@ -331,20 +312,17 @@ def test_webapp_session_auth_pause_history_and_security() -> None:
             )
             assert r_cp.status_code == 302 and r_cp.headers["Location"].endswith("/")
 
-            # Refresh CSRF from authenticated home page
             home_html = c.get("/").get_data(as_text=True)
             csrf2 = re.search(r'name="csrf-token"\s+content="([^"]+)"', home_html).group(1)
             hdr = {"X-CSRF-Token": csrf2, "X-Requested-With": "PostureCare"}
 
-            # All 4 pages accessible after password change
             assert c.get("/live").status_code == 200
             assert c.get("/history").status_code == 200
             assert c.get("/profile").status_code == 200
 
-            # Test 12: Keep-alive, Pause/Resume monitoring, Read-Only History 24h & CSRF 403
             ka = json.loads(c.get("/api/keep_alive").data)
             assert ka["alive"] is True and ka["monitoring_active"] is True
-            assert c.post("/api/monitoring", json={"active": False}).status_code == 403  # missing CSRF
+            assert c.post("/api/monitoring", json={"active": False}).status_code == 403
             r_pause = c.post("/api/monitoring", json={"active": False}, headers=hdr)
             assert r_pause.status_code == 200 and json.loads(r_pause.data)["monitoring_active"] is False
             r_resume = c.post("/api/monitoring", json={"active": True}, headers=hdr)
@@ -358,13 +336,11 @@ def test_webapp_session_auth_pause_history_and_security() -> None:
             assert c.get(f"/api/history/day?date={today}").status_code == 200
             assert c.get(f"/api/history/image/{ev_id}").status_code == 200
 
-            # I6 & I7 honesty check (I6=N/A when ThingsBoard disabled, I7=N/A no separate Mobile app)
             audit = json.loads(c.get("/api/security").data)
             assert next(x for x in audit["checks"] if x["id"] == "I6")["status"] == "N/A"
             assert next(x for x in audit["checks"] if x["id"] == "I7")["status"] == "N/A"
             assert next(x for x in audit["checks"] if x["id"] == "I1")["status"] == "PASS"
 
-            # ThingsBoard Cloud config API: token must never echo back in status
             r_tb = c.post(
                 "/api/cloud/thingsboard",
                 json={"enabled": True, "host": "thingsboard.cloud", "token": "SecretDemoTok123", "transport": "https"},
@@ -376,13 +352,11 @@ def test_webapp_session_auth_pause_history_and_security() -> None:
             assert "SecretDemoTok123" not in r_tb.data.decode("utf-8")
             c.post("/api/cloud/thingsboard", json={"enabled": False}, headers=hdr)
 
-            # Test 13: Logout clears session -> redirects back to /login & blocks /api/history/image
             r_out = c.post("/logout", headers=hdr)
             assert r_out.status_code == 302 and "/login" in r_out.headers["Location"]
             assert c.get("/").status_code == 302 and "/login" in c.get("/").headers["Location"]
             assert c.get(f"/api/history/image/{ev_id}").status_code == 401
 
-            # Brute-force lockout 429 on /login
             wa._AUTH_FAILS.clear()
             for _ in range(8):
                 assert c.post("/login", data={"username": "admin", "password": "BadPassword1"}).status_code == 401
@@ -398,7 +372,6 @@ def test_webapp_session_auth_pause_history_and_security() -> None:
             wa.ENV_PATH = orig_env_path
             wa.TB_CLIENT = orig_tb
     print("[PASS] Test 10-13: Session Login, Force Password Change, Pause/Resume, Read-Only 24h History, Logout & Lockout 429 verified")
-
 
 def test_thingsboard_cloud_privacy_and_rpc() -> None:
     from thingsboard_client import ThingsBoardClient
@@ -443,7 +416,6 @@ def test_thingsboard_cloud_privacy_and_rpc() -> None:
     assert telemetry["label"] == "TUP" and telemetry["good_pct_1h"] == 81.2
     assert attrs["privacy_edge_only"] is True
     print("[PASS] Test 14: ThingsBoard Cloud Privacy-by-Design, Token Masking & Host Normalization verified")
-
 
 if __name__ == "__main__":
     test_view_invariant_kan_and_mlp()

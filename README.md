@@ -1,6 +1,6 @@
 # PostureCare-IoT — Hệ thống Edge AI Giám sát & Cảnh báo Tư thế Ngồi trên Raspberry Pi 5
 
-> **Đồ án môn Công nghệ IoT** — Khoa Công nghệ Thông tin, Trường Đại học Bách khoa — Đại học Đà Nẵng  
+> **Báo cáo môn Công nghệ IoT** — Khoa Công nghệ Thông tin, Trường Đại học Bách khoa — Đại học Đà Nẵng  
 > **Nhóm thực hiện:** Võ Quốc Hiếu (`102220017`) · Lê Hải Khoa (`102220026`) · Lê Văn Quang (`102220035`) · Nguyễn Minh Tuệ (`102220045`)
 
 ---
@@ -14,7 +14,7 @@
   - **Mặc định — Đa góc 25 khớp (75 đặc trưng):** MediaPipe Pose Landmarker + `XGBoost` (`~6.76 ms` trên Pi 5, `35/35 = 100%` ở 7 góc xoay yaw), kèm `SVM`, `Random Forest`, `Vote`, hiệu chuẩn 75 tọa độ 1 chạm và hậu xử lý hình học lệch vai (`TLL`/`TLR`) & Mũi–Vai (`TLF`).
   - **Nhánh đối chứng 1:** `7-keypoint` bất biến góc xoay (`27` đặc trưng) — `KAN` & `MLP` kiểm chứng 13-Fold LOSO (`93.4%–95.2%`).
   - **Nhánh đối chứng 2:** `3-keypoint Side-View KAN` (góc ngang `90°`, bộ dữ liệu Roboflow).
-  - **Lọc chống báo giả:** Máy trạng thái thời gian `PostureAlertFSM` (`GOOD → GRACE → WARNING → ALARM`, trễ 2 ngưỡng).
+  - **Lọc chống báo giả:** Máy trạng thái thời gian `PostureAlertFSM` (`GOOD - GRACE - WARNING - ALARM`, trễ 2 ngưỡng).
 - **Web & Cloud:** Flask đa luồng (`100vw × 100vh` không cuộn: `/login`, `/`, `/live`, `/history` 24h 3D, `/profile`), SQLite `WAL` tách kết nối `WRITE` / `READ-ONLY`, và mô-đun **ThingsBoard Cloud** (`MQTTS 8883` + tự fallback `HTTPS 443`, điều khiển RPC từ xa).
 - **Bảo mật IoT (đối chiếu OWASP IoT I1–I10):** Session Cookie `HttpOnly/SameSite`, băm mật khẩu `PBKDF2-HMAC-SHA256` (`260.000` vòng), ép đổi mật khẩu mặc định, khóa IP `429`, `CSRF 403`, tường lửa `UFW`, `HTTPS TLSv1.3` non-blocking, kiểm tra toàn vẹn `SHA-256` cho `12/12` tệp mô hình AI, ảnh báo động khung xương ẩn danh, cô lập quyền `systemd`.
 
@@ -37,9 +37,10 @@ IoT_PostureCare_2026/
 │   ├── templates/ & static/      # Giao diện Web 100vh tối giản & trình xem khung xương 3D Canvas
 │   ├── models/                   # Trọng số mô hình & bảng băm model_hashes.json
 │   ├── posture-ai.service        # Dịch vụ nền systemd tự khởi chạy khi bật Pi
-│   └── test_system.py            # Bộ 14 kiểm thử tự động AI, Web, Cloud & Bảo mật
+│   └── test_system.py            # Bộ 15 kiểm thử tự động AI, Web, Cloud & Bảo mật
 │
-└── ai_training/                  # Mã nguồn huấn luyện, EDA & đối chuẩn mô hình AI
+└── ai_training/                  # Mã nguồn huấn luyện, EDA và đối chuẩn mô hình AI
+    ├── EDA_train_model_4class.ipynb  # Huấn luyện và đánh giá 4 lớp (XGBoost 98.15% Test)
     ├── project_paths.py          # Chuẩn hóa đường dẫn tự động bằng pathlib
     ├── DATA.md                   # Tổng hợp bộ dữ liệu (Zenodo MultiPosture, Roboflow, Kaggle)
     ├── RESEARCH_ROADMAP_IOT_SITTING_POSTURE.md
@@ -57,7 +58,7 @@ cd rpi5_posture_system
 cp .env.example .env
 chmod 600 .env
 
-# Chạy kiểm thử toàn hệ thống (14/14 PASS)
+# Chạy kiểm thử toàn hệ thống (15/15 PASS)
 /home/raspi5/IoT_Labs/.venv/bin/python test_system.py
 
 # Khởi chạy trực tiếp (HTTP hoặc bật POSTURE_TLS=1 trong .env để chạy HTTPS TLSv1.3)
@@ -66,4 +67,4 @@ chmod 600 .env
 
 - Mở trình duyệt tới `http://<IP_RPI5>:8000` *(hoặc `https://<IP_RPI5>:8000` khi bật TLS)*.
 - Đăng nhập lần đầu sẽ tự động chuyển hướng sang `/change-password` để đổi mật khẩu mạnh.
-- Kết nối **ThingsBoard Cloud** trực tiếp trong mục **Bảo mật → tab ThingsBoard Cloud**.
+- Kết nối **ThingsBoard Cloud** trực tiếp trong mục **Bảo mật, tab ThingsBoard Cloud**.
